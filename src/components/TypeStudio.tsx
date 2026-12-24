@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { ExternalLink, Maximize2, X } from 'lucide-react';
 import type { GlyphCatalog, GlyphEntry } from '../types/glyph';
 import type { DataSourceFilter, WayTypeFilter } from '../data/sources';
 import {
@@ -10,7 +9,7 @@ import {
 } from '../engine/thaiLayout';
 import { hexToRgba, isLightHex } from '../data/palettes';
 import type { UIStrings } from '../data/i18n';
-import { SatelliteView } from './SatelliteView';
+import { SatellitePanel } from './SatellitePanel';
 
 export interface BackgroundPhotoState {
   id?: string;
@@ -95,19 +94,14 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
     [thaiText, catalog, flow, turbulence, sourceFilter, wayTypeFilter, variantOverrides, shuffleSeed],
   );
 
-  const hoveredGlyph = useMemo(
-    () => layout.glyphs.find((g) => g.key === hoveredKey) ?? null,
-    [layout.glyphs, hoveredKey],
-  );
-
+  // Do not let canvas hover hijack the satellite panel while user drags/selects text
   const proofGlyph = useMemo(() => {
-    if (hoveredGlyph) return hoveredGlyph;
     if (selectedGlyphKey) {
       const found = layout.glyphs.find((g) => g.key === selectedGlyphKey);
       if (found) return found;
     }
     return layout.glyphs[0] ?? null;
-  }, [hoveredGlyph, selectedGlyphKey, layout.glyphs]);
+  }, [selectedGlyphKey, layout.glyphs]);
 
   const lightTerrain = isLightHex(terrainColor);
   const useLightInk = Boolean(backgroundPhoto) || !lightTerrain;
@@ -348,7 +342,6 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                     className="cursor-pointer"
                     onMouseEnter={() => {
                       setHoveredKey(g.key);
-                      onSelectGlyphKey(g.key);
                     }}
                     onMouseLeave={() => setHoveredKey(null)}
                     onClick={() => {
@@ -471,75 +464,18 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
         </div>
       )}
 
-      {/* Collapsible Floating Satellite Proof Panel */}
+      {/* Draggable Floating Satellite Proof & Field Dossier Panel */}
       {satelliteOpen && proofGlyph && (
-        <aside className="pai-modal-in fixed top-20 right-4 z-30 w-[300px] overflow-hidden rounded-2xl border border-white/15 bg-[#0E1713]/95 p-3.5 text-[#F4F5F0] shadow-2xl backdrop-blur-xl sm:right-6 sm:w-[328px]">
-          <div className="mb-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span
-                className="flex h-6 w-6 items-center justify-center rounded-md font-thai text-sm font-semibold"
-                style={{
-                  backgroundColor: `${routeColor}22`,
-                  color: routeColor,
-                }}
-              >
-                {proofGlyph.char}
-              </span>
-              <div className="leading-tight">
-                <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/50">
-                  {t.studio.satelliteProofTitle}
-                </p>
-                <p className="text-xs font-medium text-white truncate max-w-[170px]">
-                  {proofGlyph.variant.feature_name}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => onOpenSatelliteModal(proofGlyph.entry, proofGlyph.variantIndex)}
-                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white"
-                title="Expand proof modal"
-                aria-label="Expand proof modal"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onCloseSatellite}
-                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white"
-                aria-label="Close satellite proof panel"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <SatelliteView
-            variant={proofGlyph.variant}
-            referencePath={proofGlyph.referencePathD}
-            routeColor={routeColor}
-            size={300}
-            compact
-            t={t}
-          />
-
-          <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[9.5px] text-white/60">
-            <span>
-              {proofGlyph.variant.province} · {proofGlyph.variant.region}
-            </span>
-            <a
-              href={proofGlyph.variant.osm_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:underline"
-              style={{ color: routeColor }}
-            >
-              <span>OSM</span>
-              <ExternalLink className="h-2.5 w-2.5" />
-            </a>
-          </div>
-        </aside>
+        <SatellitePanel
+          glyphs={layout.glyphs}
+          activeGlyph={proofGlyph}
+          routeColor={routeColor}
+          onSelectGlyphKey={onSelectGlyphKey}
+          onCycleGlyphVariant={onCycleGlyphVariant}
+          onExpandModal={onOpenSatelliteModal}
+          onClose={onCloseSatellite}
+          t={t}
+        />
       )}
 
       {dock}

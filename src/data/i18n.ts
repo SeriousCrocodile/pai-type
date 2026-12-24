@@ -71,6 +71,21 @@ export interface UIStrings {
     openOsm: string;
     matchScore: string;
     length: string;
+    dragHint: string;
+    copyCoords: string;
+    copiedCoords: string;
+    nextRoute: string;
+    aboutWay: string;
+    regionNote: string;
+    nearbyWiki: string;
+    openWiki: string;
+    openMaps: string;
+    loadingWiki: string;
+    wayTypes: {
+      road: string;
+      river: string;
+      khlong: string;
+    };
     catalogPendingTitle: string;
     catalogPendingBody: string;
   };
@@ -212,6 +227,21 @@ export const I18N: Record<UILang, UIStrings> = {
       openOsm: 'OpenStreetMap',
       matchScore: 'Match',
       length: 'Span',
+      dragHint: 'Drag header to move · Double-click to reset',
+      copyCoords: 'Copy',
+      copiedCoords: 'Copied',
+      nextRoute: 'Next route',
+      aboutWay: 'About this place',
+      regionNote: 'Region & travel',
+      nearbyWiki: 'Nearby on Wikipedia',
+      openWiki: 'Wikipedia',
+      openMaps: 'Google Maps',
+      loadingWiki: 'Loading Wikipedia summary…',
+      wayTypes: {
+        road: 'Road',
+        river: 'River',
+        khlong: 'Khlong / Canal',
+      },
       catalogPendingTitle: 'Awaiting OSM Glyph Catalog',
       catalogPendingBody:
         'src/data/glyphs.json currently contains 0 traced glyphs. Displaying loopless Thai reference preview until Wave 2 populates satellite-verified paths.',
@@ -357,6 +387,21 @@ export const I18N: Record<UILang, UIStrings> = {
       openOsm: 'OpenStreetMap',
       matchScore: 'ความแม่นยำ',
       length: 'ระยะทาง',
+      dragHint: 'ลากแถบด้านบนเพื่อย้าย · ดับเบิลคลิกเพื่อรีเซ็ต',
+      copyCoords: 'คัดลอก',
+      copiedCoords: 'คัดลอกแล้ว',
+      nextRoute: 'เปลี่ยนเส้นทาง',
+      aboutWay: 'ข้อมูลสถานที่',
+      regionNote: 'ภูมิภาคและการเดินทาง',
+      nearbyWiki: 'สถานที่ใกล้เคียง',
+      openWiki: 'วิกิพีเดีย',
+      openMaps: 'กูเกิลแมปส์',
+      loadingWiki: 'กำลังโหลดข้อมูลวิกิพีเดีย…',
+      wayTypes: {
+        road: 'ถนน',
+        river: 'แม่น้ำ',
+        khlong: 'คลอง',
+      },
       catalogPendingTitle: 'รอข้อมูลแผนที่อักขระ OSM',
       catalogPendingBody:
         'src/data/glyphs.json ยังไม่มีข้อมูลเส้นทางที่สกัดแล้ว แสดงตัวอักษรไทยไร้หัวอ้างอิงชั่วคราว',
