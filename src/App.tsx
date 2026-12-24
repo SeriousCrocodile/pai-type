@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import rawCatalog from './data/glyphs.json';
 import type { GlyphCatalog, GlyphEntry, PilotWord } from './types/glyph';
+import { PRESETS, type PresetItem } from './data/presets';
 import { DEFAULT_PALETTE, type ThaiPalette } from './data/palettes';
 import { I18N, type UILang } from './data/i18n';
 import type { LayerMode, PlacedGlyph, RegionFilter } from './engine/thaiLayout';
@@ -21,13 +22,14 @@ export function App() {
   const [lang, setLang] = useState<UILang>('en');
   const t = I18N[lang];
 
-  // Composition state
-  const [thaiText, setThaiText] = useState<string>(catalog.meta.pilot_words[0]?.thai ?? 'ไป');
-  const [englishText, setEnglishText] = useState<string>(
-    catalog.meta.pilot_words[0]?.english ?? 'PAI',
-  );
+  // Composition state (default: ไป = GO verb, distinct from ปาย = PAI city)
+  const [thaiText, setThaiText] = useState<string>('ไป');
+  const [englishText, setEnglishText] = useState<string>('GO');
   const [terrainColor, setTerrainColor] = useState<string>(DEFAULT_PALETTE.terrain);
   const [routeColor, setRouteColor] = useState<string>(DEFAULT_PALETTE.route);
+  const [titleColor, setTitleColor] = useState<string | null>(null);
+  const [titleScale, setTitleScale] = useState<number>(100);
+  const [titleOffsetY, setTitleOffsetY] = useState<number>(0);
 
   // Geometry controls (strict 1:1 satellite fidelity: turbulence defaults to 0%)
   const [stroke, setStroke] = useState<number>(11);
@@ -56,7 +58,7 @@ export function App() {
     document.documentElement.style.setProperty('--studio-route', routeColor);
   }, [terrainColor, routeColor]);
 
-  const handleSelectPreset = useCallback((word: PilotWord) => {
+  const handleSelectPreset = useCallback((word: PilotWord | PresetItem) => {
     setThaiText(word.thai);
     setEnglishText(word.english);
     setRegionFilter(word.region === 'All' ? 'All' : word.region);
@@ -102,6 +104,9 @@ export function App() {
           catalog,
           terrain: terrainColor,
           route: routeColor,
+          titleColor,
+          titleScale,
+          titleOffsetY,
           stroke,
           flow,
           turbulence,
@@ -120,6 +125,9 @@ export function App() {
       englishText,
       terrainColor,
       routeColor,
+      titleColor,
+      titleScale,
+      titleOffsetY,
       stroke,
       flow,
       turbulence,
@@ -167,6 +175,9 @@ export function App() {
           englishText={englishText}
           terrainColor={terrainColor}
           routeColor={routeColor}
+          titleColor={titleColor}
+          titleScale={titleScale}
+          titleOffsetY={titleOffsetY}
           stroke={stroke}
           flow={flow}
           turbulence={turbulence}
@@ -187,7 +198,7 @@ export function App() {
               englishText={englishText}
               onThaiChange={setThaiText}
               onEnglishChange={setEnglishText}
-              pilotWords={catalog.meta.pilot_words}
+              presets={PRESETS}
               onSelectPreset={handleSelectPreset}
               onShuffleVariants={handleShuffleVariants}
               stroke={stroke}
@@ -205,8 +216,14 @@ export function App() {
               }}
               routeColor={routeColor}
               terrainColor={terrainColor}
+              titleColor={titleColor}
+              titleScale={titleScale}
+              titleOffsetY={titleOffsetY}
               onRouteColorChange={setRouteColor}
               onTerrainColorChange={setTerrainColor}
+              onTitleColorChange={setTitleColor}
+              onTitleScaleChange={setTitleScale}
+              onTitleOffsetYChange={setTitleOffsetY}
               layerMode={layerMode}
               onLayerModeChange={setLayerMode}
               satelliteOpen={satelliteOpen}

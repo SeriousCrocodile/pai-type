@@ -31,6 +31,9 @@ export interface ExportParams {
   catalog: GlyphCatalog;
   terrain: string;
   route: string;
+  titleColor?: string | null;
+  titleScale?: number;
+  titleOffsetY?: number;
   stroke: number;
   flow: number;
   turbulence: number;
@@ -120,6 +123,9 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
 
   const lightTerrain = isLightHex(params.terrain);
   const fgText = lightTerrain ? '#141816' : '#F4F5F0';
+  const effectiveTitleColor = params.titleColor ?? fgText;
+  const titleScalePct = params.titleScale ?? 100;
+  const titleOffsetYUnits = params.titleOffsetY ?? 0;
   const gridColor = hexToRgba(params.route, lightTerrain ? 0.1 : 0.08);
   const mutedColor = hexToRgba(fgText, 0.56);
 
@@ -166,19 +172,21 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
   const vb = layout.contentBounds;
   const enTrimmed = params.englishText.trim().toUpperCase();
   const enCenterX = vb.x + vb.width / 2;
-  const enCenterY = layout.englishBandY;
+  const visualMidY = vb.y + vb.height / 2;
+  const opticalBaseY = Math.round(visualMidY * 0.45 + layout.englishBandY * 0.55);
+  const enCenterY = opticalBaseY + titleOffsetYUnits;
   const LETTER_SPACING_EM = 0.04;
   const baseEnSize = 48;
   const probe = computeInterlacedChars(enTrimmed, baseEnSize, LETTER_SPACING_EM, enCenterX, enCenterY, layout.glyphs);
   const maxEnAllowed = Math.max(vb.width * 1.18, 240);
-  const enFontUnits =
+  const baseFit =
     enTrimmed && probe.totalWidth > maxEnAllowed
       ? Math.max(24, Math.min(50, (maxEnAllowed / probe.totalWidth) * baseEnSize))
       : Math.min(50, baseEnSize);
-  const interlaced =
-    !enTrimmed || Math.abs(enFontUnits - baseEnSize) < 0.01
-      ? probe
-      : computeInterlacedChars(enTrimmed, enFontUnits, LETTER_SPACING_EM, enCenterX, enCenterY, layout.glyphs);
+  const enFontUnits = Math.max(16, Math.min(82, baseFit * (titleScalePct / 100)));
+  const interlaced = !enTrimmed
+    ? probe
+    : computeInterlacedChars(enTrimmed, enFontUnits, LETTER_SPACING_EM, enCenterX, enCenterY, layout.glyphs);
 
   const effectiveW =
     enTrimmed && (params.layerMode === 'interlaced' || params.layerMode === 'overlay')
@@ -196,18 +204,18 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
     if (!enTrimmed) return;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = fgText;
+    ctx.fillStyle = effectiveTitleColor;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const maxEnW = w * 0.84;
-    let fontSize = Math.round(Math.min(w * fontSizeFactor, stageH * 0.22));
+    let fontSize = Math.round(Math.min(w * fontSizeFactor, stageH * 0.22) * (titleScalePct / 100));
     ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
     const measured = ctx.measureText(enTrimmed).width;
     if (measured > maxEnW) {
       fontSize = Math.max(36, Math.floor((fontSize * maxEnW) / measured));
       ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
     }
-    ctx.fillText(enTrimmed, w / 2, yCenter);
+    ctx.fillText(enTrimmed, w / 2, yCenter + titleOffsetYUnits * 4);
     ctx.restore();
   };
 
@@ -222,7 +230,7 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
     ctx.font = `700 ${enFontUnits}px "Space Grotesk", sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = fgText;
+    ctx.fillStyle = effectiveTitleColor;
     ctx.globalAlpha = 1;
     for (const item of interlaced.chars) {
       if (item.layer === targetLayer && item.char.trim().length > 0) {
@@ -239,7 +247,7 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.globalAlpha = 0.18;
-    ctx.fillStyle = fgText;
+    ctx.fillStyle = effectiveTitleColor;
     ctx.fillText(enTrimmed, enCenterX, enCenterY);
     ctx.restore();
   }

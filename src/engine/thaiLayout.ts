@@ -567,6 +567,44 @@ export function layoutThaiWord(
 
     const baseEntry = catalog.glyphs[cluster.baseChar];
     if (!baseEntry) {
+      // Native support for Sara Ae (แ, U+0E41): render as two real Sara E (เ) stems
+      // using distinct OSM variants with tight inter-stem kerning.
+      if (cluster.baseChar === 'แ' && catalog.glyphs['เ']) {
+        const eEntry = catalog.glyphs['เ'];
+        const stemW = 20;
+        const g1 = buildPlacedGlyph(
+          'เ',
+          cluster.baseIdx * 100 + 1,
+          eEntry,
+          cursorX - (VIEWBOX_W - stemW) / 2,
+          0,
+          {
+            ...options,
+            variantOverrides: {
+              ...options.variantOverrides,
+              [`${cluster.baseIdx * 100 + 1}-เ`]: 0,
+            },
+          },
+        );
+        const g2 = buildPlacedGlyph(
+          'เ',
+          cluster.baseIdx * 100 + 2,
+          eEntry,
+          cursorX + stemW - (VIEWBOX_W - stemW) / 2,
+          0,
+          {
+            ...options,
+            variantOverrides: {
+              ...options.variantOverrides,
+              [`${cluster.baseIdx * 100 + 2}-เ`]: eEntry.variants.length > 1 ? 1 : 0,
+            },
+          },
+        );
+        placed.push(g1, g2);
+        cursorX += stemW * 2 + 8;
+        continue;
+      }
+
       missingChars.push(cluster.baseChar);
       cursorX += 56;
       continue;

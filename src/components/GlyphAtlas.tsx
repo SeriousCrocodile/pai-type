@@ -71,7 +71,7 @@ export const GlyphAtlas: React.FC<GlyphAtlasProps> = ({
               {t.atlas.eyebrow}
             </p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">
-              {t.atlas.title}
+              {totalCount} {t.atlas.title}
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed opacity-65">{t.atlas.subtitle}</p>
           </div>

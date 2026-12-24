@@ -30,7 +30,7 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GLYPHS_PATH = ROOT / "src" / "data" / "glyphs.json"
-REQUIRED_CHARS = list("กขคงชฎตทธนปพภมยรลศษสหเใไาัี็่์ุู")
+REQUIRED_CHARS = list("กขคงจชฎดตทธนบปพภมยรลวศษสหอเโใไาะัิีื็่้์ุู")
 EARTH_R = 6378137.0
 
 

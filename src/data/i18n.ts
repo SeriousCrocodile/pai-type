@@ -27,11 +27,22 @@ export interface UIStrings {
     color: string;
     route: string;
     terrain: string;
+    title: string;
+    titleAuto: string;
+    titleSize: string;
+    titleY: string;
+    reset: string;
     layer: string;
     satellite: string;
     export: string;
     save: string;
     svgLocked: string;
+  };
+  presetCategories: {
+    cities: string;
+    verbs: string;
+    regions: string;
+    landmarks: string;
   };
   layerModes: {
     interlaced: string;
@@ -144,11 +155,22 @@ export const I18N: Record<UILang, UIStrings> = {
       color: 'COLOR',
       route: 'ROUTE',
       terrain: 'TERRAIN',
+      title: 'TITLE',
+      titleAuto: 'Auto',
+      titleSize: 'SIZE',
+      titleY: 'POS Y',
+      reset: 'Reset',
       layer: 'LAYER',
       satellite: 'SATELLITE',
       export: 'EXPORT',
       save: 'SAVE',
       svgLocked: 'SVG 🔒',
+    },
+    presetCategories: {
+      cities: 'Cities',
+      verbs: 'Verbs',
+      regions: 'Regions',
+      landmarks: 'Landmarks',
     },
     layerModes: {
       interlaced: 'Interlaced',
@@ -181,7 +203,7 @@ export const I18N: Record<UILang, UIStrings> = {
     },
     atlas: {
       eyebrow: '02 · SPECIMEN ATLAS',
-      title: '32 satellite-traced Thai glyphs',
+      title: 'Satellite-traced Thai glyphs',
       subtitle:
         'Filter by geographic region or script category. Toggle the loopless reference skeleton to audit every glyph against its real-world geometry.',
       allRegions: 'All Regions',
@@ -265,11 +287,22 @@ export const I18N: Record<UILang, UIStrings> = {
       color: 'สี',
       route: 'เส้นทาง',
       terrain: 'ภูมิประเทศ',
+      title: 'ชื่อเรื่อง',
+      titleAuto: 'อัตโนมัติ',
+      titleSize: 'ขนาด',
+      titleY: 'แกน Y',
+      reset: 'รีเซ็ต',
       layer: 'เลเยอร์',
       satellite: 'ดาวเทียม',
       export: 'ส่งออก',
       save: 'บันทึก',
       svgLocked: 'SVG 🔒',
+    },
+    presetCategories: {
+      cities: 'เมือง',
+      verbs: 'กริยา',
+      regions: 'ภูมิภาค',
+      landmarks: 'แลนด์มาร์ก',
     },
     layerModes: {
       interlaced: 'สานสลับ',
@@ -301,7 +334,7 @@ export const I18N: Record<UILang, UIStrings> = {
     },
     atlas: {
       eyebrow: '02 · แอตลาสอักขระ',
-      title: '32 อักขระไทยจากพิกัดดาวเทียม',
+      title: 'อักขระไทยจากพิกัดดาวเทียม',
       subtitle: 'กรองตามภูมิภาคหรือหมวดอักขระ เปิดโครงอ้างอิงไร้หัวเพื่อตรวจสอบความตรงกับภูมิประเทศจริง',
       allRegions: 'ทุกภูมิภาค',
       allCategories: 'ทั้งหมด',

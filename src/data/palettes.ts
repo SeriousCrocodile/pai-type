@@ -195,6 +195,21 @@ export const TERRAIN_SWATCHES: string[] = [
   '#FFFFFF',
 ];
 
+export const TITLE_SWATCHES: string[] = [
+  '#FFFFFF',
+  '#F4F5F0',
+  '#F4DE9D',
+  '#FFF0A6',
+  '#C6E600',
+  '#F2B705',
+  '#FF6B4A',
+  '#72E8FF',
+  '#E0B8E3',
+  '#8E3B2E',
+  '#12261E',
+  '#141816',
+];
+
 /** Returns perceived luminance [0..1] for any #RRGGBB hex string. */
 export function hexLuminance(hex: string): number {
   const clean = hex.replace('#', '');

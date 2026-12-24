@@ -53,9 +53,9 @@ WINDOW_SCALES_M = [350.0, 550.0, 900.0, 1450.0, 2300.0, 3700.0, 6000.0, 9800.0, 
 PILOT_WORDS = [
     {
         "thai": "ไป",
-        "english": "Pai / Go",
-        "region": "North",
-        "tagline": "Highway 1095 mountain curves & brand mark",
+        "english": "GO",
+        "region": "All",
+        "tagline": "Verb 'to go' — manifesto of motion across Thailand",
     },
     {
         "thai": "กรุงเทพมหานคร",
@@ -539,9 +539,131 @@ GLYPH_DEFS: dict[str, dict[str, Any]] = {
             [48, 99], [48, 112], [58, 115], [68, 110], [68, 99], [76, 100],
         ],
     },
+
+    # --- 10 Additional Consonants, Vowels & Tone Mark (Extended Preset Corpus) ---
+    "จ": {
+        "name_en": "Cho Chan",
+        "category": "consonant",
+        "advance_width": 64,
+        "anchor_top": [50, 31],
+        "anchor_bottom": [56, 95],
+        "target_box": [20, 38, 76, 92],
+        "align_y": "bottom",
+        "skeleton": [
+            [26, 54], [44, 38], [66, 40], [74, 58], [70, 82], [50, 92], [26, 86],
+        ],
+    },
+    "ด": {
+        "name_en": "Do Dek",
+        "category": "consonant",
+        "advance_width": 66,
+        "anchor_top": [50, 31],
+        "anchor_bottom": [56, 95],
+        "target_box": [18, 38, 78, 92],
+        "align_y": "bottom",
+        "skeleton": [
+            [46, 60], [28, 72], [24, 90], [24, 54], [38, 38], [62, 38], [74, 54], [74, 92],
+        ],
+    },
+    "บ": {
+        "name_en": "Bo Baimai",
+        "category": "consonant",
+        "advance_width": 64,
+        "anchor_top": [50, 31],
+        "anchor_bottom": [56, 95],
+        "target_box": [18, 38, 78, 92],
+        "align_y": "bottom",
+        "skeleton": [
+            [24, 38], [24, 82], [34, 92], [64, 92], [74, 82], [74, 38],
+        ],
+    },
+    "ว": {
+        "name_en": "Wo Waen",
+        "category": "consonant",
+        "advance_width": 58,
+        "anchor_top": [48, 31],
+        "anchor_bottom": [52, 95],
+        "target_box": [18, 38, 76, 92],
+        "align_y": "bottom",
+        "skeleton": [
+            [30, 42], [52, 38], [70, 48], [74, 68], [64, 88], [36, 92], [22, 86],
+        ],
+    },
+    "อ": {
+        "name_en": "O Ang",
+        "category": "consonant",
+        "advance_width": 66,
+        "anchor_top": [50, 31],
+        "anchor_bottom": [56, 95],
+        "target_box": [18, 38, 78, 92],
+        "align_y": "bottom",
+        "skeleton": [
+            [24, 38], [24, 82], [36, 92], [64, 92], [74, 78], [72, 52], [54, 40], [36, 44],
+        ],
+    },
+    "ะ": {
+        "name_en": "Sara A",
+        "category": "following_vowel",
+        "advance_width": 48,
+        "anchor_top": [48, 38],
+        "anchor_bottom": [48, 92],
+        "target_box": [24, 46, 72, 88],
+        "align_y": "center",
+        "skeleton": [
+            [26, 50], [52, 46], [68, 54], [54, 64], [30, 68], [58, 72], [70, 82], [44, 88], [26, 84],
+        ],
+    },
+    "ิ": {
+        "name_en": "Sara I",
+        "category": "above_mark",
+        "advance_width": 0,
+        "anchor_top": [50, 12],
+        "anchor_bottom": [50, 34],
+        "target_box": [26, 17, 74, 33],
+        "align_y": "center",
+        "skeleton": [
+            [72, 32], [28, 32], [32, 22], [52, 17], [70, 22],
+        ],
+    },
+    "ื": {
+        "name_en": "Sara Uee",
+        "category": "above_mark",
+        "advance_width": 0,
+        "anchor_top": [50, 10],
+        "anchor_bottom": [50, 34],
+        "target_box": [26, 13, 74, 33],
+        "align_y": "center",
+        "skeleton": [
+            [28, 32], [60, 32], [60, 16], [68, 28], [74, 14],
+        ],
+    },
+    "โ": {
+        "name_en": "Sara O",
+        "category": "leading_vowel",
+        "advance_width": 46,
+        "anchor_top": [44, 8],
+        "anchor_bottom": [52, 95],
+        "target_box": [24, 10, 64, 92],
+        "align_y": "bottom",
+        "skeleton": [
+            [56, 22], [42, 10], [26, 18], [32, 32], [52, 36], [52, 92],
+        ],
+    },
+    "้": {
+        "name_en": "Mai Tho",
+        "category": "above_mark",
+        "advance_width": 0,
+        "anchor_top": [50, 10],
+        "anchor_bottom": [50, 34],
+        "target_box": [32, 13, 72, 32],
+        "align_y": "center",
+        "skeleton": [
+            [34, 24], [46, 16], [56, 28], [68, 16], [72, 13],
+        ],
+    },
 }
 
-REQUIRED_ORDER = list("กขคงชฎตทธนปพภมยรลศษสหเใไาัี็่์ุู")
+REQUIRED_ORDER = list("กขคงจชฎดตทธนบปพภมยรลวศษสหอเโใไาะัิีื็่้์ุู")
 assert set(GLYPH_DEFS.keys()) == set(REQUIRED_ORDER), "Glyph definition mismatch!"
 
 # ---------------------------------------------------------------------------
@@ -1360,7 +1482,7 @@ def draw_dashed_polyline(
 
 
 def render_contact_sheet(catalog: dict[str, Any], out_path: pathlib.Path) -> None:
-    cols, rows = 8, 4
+    cols, rows = 7, 6
     cell_w, cell_h = 220, 265
     margin = 28
     header_h = 74
@@ -1388,7 +1510,7 @@ def render_contact_sheet(catalog: dict[str, Any], out_path: pathlib.Path) -> Non
     stats = catalog["meta"]["stats"]
     draw.text(
         (margin, margin),
-        "PAI TYPE  —  Loopless Thai GPS Glyph Contact Sheet (32 Unique Codepoints)",
+        "PAI TYPE  —  Loopless Thai GPS Glyph Contact Sheet (42 Unique Codepoints)",
         fill=text_hi,
         font=f_title,
     )
@@ -1603,7 +1725,7 @@ def main() -> int:
     total_variants = 0
     best_scores: list[float] = []
 
-    print("\n[match] Scoring 32 Loopless Thai glyphs (strict 1:1 isotropic Mercator)...")
+    print("\n[match] Scoring 42 Loopless Thai glyphs (strict 1:1 isotropic Mercator)...")
     for ch in REQUIRED_ORDER:
         gdef = GLYPH_DEFS[ch]
         true_s, rank_s, angs, revs = score_glyph_against_bank(ch, gdef, bank, cos_angles, sin_angles)
@@ -1661,7 +1783,7 @@ def main() -> int:
 
     elapsed = time.time() - t_start
     print(
-        f"[done] 32 glyphs, {total_variants} variants, regions={region_counts}, "
+        f"[done] 42 glyphs, {total_variants} variants, regions={region_counts}, "
         f"best score min={min(best_scores):.1f} med={float(np.median(best_scores)):.1f} "
         f"max={max(best_scores):.1f} mean={float(np.mean(best_scores)):.1f}  ({elapsed:.1f}s)"
     )

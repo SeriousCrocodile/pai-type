@@ -18,6 +18,9 @@ interface TypeStudioProps {
   englishText: string;
   terrainColor: string;
   routeColor: string;
+  titleColor: string | null;
+  titleScale: number;
+  titleOffsetY: number;
   stroke: number;
   flow: number;
   turbulence: number;
@@ -42,6 +45,9 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
   englishText,
   terrainColor,
   routeColor,
+  titleColor,
+  titleScale,
+  titleOffsetY,
   stroke,
   flow,
   turbulence,
@@ -89,6 +95,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
 
   const lightTerrain = isLightHex(terrainColor);
   const fgText = lightTerrain ? '#141816' : '#F4F5F0';
+  const effectiveTitleColor = titleColor ?? fgText;
   const catalogEmpty = Object.keys(catalog.glyphs).length === 0;
 
   const enTrimmed = englishText.trim().toUpperCase();
@@ -105,7 +112,10 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
 
   // Unified SVG English metrics (BELÉM-inspired monumental solid display)
   const enCenterX = contentBounds.x + contentBounds.width / 2;
-  const enCenterY = layout.englishBandY;
+  // Optical vertical balance blends glyph visual midpoint and consonant body midpoint
+  const visualMidY = contentBounds.y + contentBounds.height / 2;
+  const opticalBaseY = Math.round(visualMidY * 0.45 + layout.englishBandY * 0.55);
+  const enCenterY = opticalBaseY + titleOffsetY;
   const LETTER_SPACING_EM = 0.04;
 
   const enMetrics = useMemo(() => {
@@ -113,31 +123,41 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
     const base = 48;
     const probe = computeInterlacedChars(enTrimmed, base, LETTER_SPACING_EM, enCenterX, enCenterY, layout.glyphs);
     const maxAllowed = Math.max(contentBounds.width * 1.18, 240);
-    const fontSize =
+    const baseFit =
       probe.totalWidth > maxAllowed
         ? Math.max(24, Math.min(50, (maxAllowed / probe.totalWidth) * base))
         : Math.min(50, base);
-    const interlaced =
-      Math.abs(fontSize - base) < 0.01
-        ? probe
-        : computeInterlacedChars(enTrimmed, fontSize, LETTER_SPACING_EM, enCenterX, enCenterY, layout.glyphs);
+    const fontSize = Math.max(16, Math.min(82, baseFit * (titleScale / 100)));
+    const interlaced = computeInterlacedChars(
+      enTrimmed,
+      fontSize,
+      LETTER_SPACING_EM,
+      enCenterX,
+      enCenterY,
+      layout.glyphs,
+    );
     return { fontSize, interlaced };
-  }, [enTrimmed, contentBounds.width, enCenterX, enCenterY, layout.glyphs]);
+  }, [enTrimmed, contentBounds.width, enCenterX, enCenterY, layout.glyphs, titleScale]);
 
-  // Expand SVG viewBox horizontally if English wordmark is wider than short Thai words (e.g. ไป + PAI / GO)
+  // Expand SVG viewBox horizontally & vertically if titleScale or titleOffsetY extends past bounds
   const effectiveViewBox = useMemo(() => {
     if (!enTrimmed || (layerMode !== 'interlaced' && layerMode !== 'overlay')) {
       return viewBox;
     }
     const minW = Math.max(viewBox.width, enMetrics.interlaced.totalWidth + 68);
-    if (minW <= viewBox.width) return viewBox;
+    const vx = minW > viewBox.width ? enCenterX - minW / 2 : viewBox.x;
+
+    const titleTop = enCenterY - enMetrics.fontSize * 0.65;
+    const titleBot = enCenterY + enMetrics.fontSize * 0.65;
+    const vy = Math.min(viewBox.y, titleTop - 16);
+    const vBot = Math.max(viewBox.y + viewBox.height, titleBot + 16);
     return {
-      x: enCenterX - minW / 2,
-      y: viewBox.y,
+      x: vx,
+      y: vy,
       width: minW,
-      height: viewBox.height,
+      height: vBot - vy,
     };
-  }, [viewBox, enTrimmed, layerMode, enMetrics.interlaced.totalWidth, enCenterX]);
+  }, [viewBox, enTrimmed, layerMode, enMetrics.interlaced.totalWidth, enMetrics.fontSize, enCenterX, enCenterY]);
 
   const strokeScaled = Math.max(2.2, stroke * 0.42);
   const labelSize = Math.max(4.6, Math.min(7.2, effectiveViewBox.height * 0.036));
@@ -197,7 +217,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                   y={enCenterY}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill={fgText}
+                  fill={effectiveTitleColor}
                   fillOpacity={0.18}
                   style={{
                     fontFamily: '"Space Grotesk", sans-serif',
@@ -218,7 +238,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                   y={enCenterY}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill={fgText}
+                  fill={effectiveTitleColor}
                   style={{
                     fontFamily: '"Space Grotesk", sans-serif',
                     fontWeight: 700,
@@ -276,7 +296,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                   y={enCenterY}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill={fgText}
+                  fill={effectiveTitleColor}
                   style={{
                     fontFamily: '"Space Grotesk", sans-serif',
                     fontWeight: 700,
@@ -393,8 +413,9 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
             <div
               className="z-10 select-none text-center font-display font-bold tracking-[0.16em]"
               style={{
-                fontSize: 'clamp(1.8rem, 4.8vw, 4.2rem)',
-                color: fgText,
+                fontSize: `clamp(1.6rem, ${(4.8 * (titleScale / 100)).toFixed(2)}vw, ${(4.2 * (titleScale / 100)).toFixed(2)}rem)`,
+                transform: `translateY(${titleOffsetY * 2}px)`,
+                color: effectiveTitleColor,
               }}
             >
               {enTrimmed}
