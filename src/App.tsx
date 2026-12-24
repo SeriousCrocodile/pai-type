@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import rawCatalog from './data/glyphs.json';
 import type { GlyphCatalog, GlyphEntry, PilotWord } from './types/glyph';
 import { PRESETS, type PresetItem } from './data/presets';
+import { TERRAIN_PHOTOS, type TerrainPhoto } from './data/photos';
 import type { DataSourceFilter, WayTypeFilter } from './data/sources';
 import { DEFAULT_PALETTE, type ThaiPalette } from './data/palettes';
 import { I18N, type UILang } from './data/i18n';
 import { filterVariantIndices, type LayerMode, type PlacedGlyph } from './engine/thaiLayout';
 import { exportCompositionPng } from './engine/exportEngine';
 import { NavBar } from './components/NavBar';
-import { TypeStudio } from './components/TypeStudio';
+import { TypeStudio, type BackgroundPhotoState } from './components/TypeStudio';
 import { ControlDock, type ExportChoice } from './components/ControlDock';
 import { DestinationsGallery } from './components/DestinationsGallery';
 import { GlyphAtlas } from './components/GlyphAtlas';
@@ -27,6 +28,8 @@ export function App() {
   const [thaiText, setThaiText] = useState<string>('ไป');
   const [englishText, setEnglishText] = useState<string>('GO');
   const [terrainColor, setTerrainColor] = useState<string>(DEFAULT_PALETTE.terrain);
+  const [backgroundPhoto, setBackgroundPhoto] = useState<BackgroundPhotoState | null>(null);
+  const [photoDim, setPhotoDim] = useState<number>(28);
   const [routeColor, setRouteColor] = useState<string>(DEFAULT_PALETTE.route);
   const [titleColor, setTitleColor] = useState<string | null>(null);
   const [titleScale, setTitleScale] = useState<number>(100);
@@ -111,6 +114,34 @@ export function App() {
   const handleApplyPalette = useCallback((pal: ThaiPalette) => {
     setTerrainColor(pal.terrain);
     setRouteColor(pal.route);
+    setBackgroundPhoto(null);
+  }, []);
+
+  const handleSelectPhoto = useCallback((photo: TerrainPhoto) => {
+    setBackgroundPhoto({
+      id: photo.id,
+      url: photo.url,
+      label: photo.name,
+      credit: `${photo.credit} (${photo.license})`,
+      sourceUrl: photo.sourceUrl,
+      isCustom: false,
+    });
+    setPhotoDim(photo.defaultDim);
+  }, []);
+
+  const handleUploadPhoto = useCallback((file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return;
+      const cleanLabel = file.name.replace(/\.[^.]+$/, '') || 'Custom photo';
+      setBackgroundPhoto({
+        url: reader.result,
+        label: cleanLabel,
+        isCustom: true,
+      });
+      setPhotoDim(28);
+    };
+    reader.readAsDataURL(file);
   }, []);
 
   const runPngExport = useCallback(
@@ -123,6 +154,8 @@ export function App() {
           englishText,
           catalog,
           terrain: terrainColor,
+          backgroundPhotoUrl: backgroundPhoto?.url ?? null,
+          photoDim,
           route: routeColor,
           titleColor,
           titleScale,
@@ -145,6 +178,8 @@ export function App() {
       thaiText,
       englishText,
       terrainColor,
+      backgroundPhoto,
+      photoDim,
       routeColor,
       titleColor,
       titleScale,
@@ -196,6 +231,8 @@ export function App() {
           thaiText={thaiText}
           englishText={englishText}
           terrainColor={terrainColor}
+          backgroundPhoto={backgroundPhoto}
+          photoDim={photoDim}
           routeColor={routeColor}
           titleColor={titleColor}
           titleScale={titleScale}
@@ -248,7 +285,17 @@ export function App() {
               titleScale={titleScale}
               titleOffsetY={titleOffsetY}
               onRouteColorChange={setRouteColor}
-              onTerrainColorChange={setTerrainColor}
+              onTerrainColorChange={(hex) => {
+                setTerrainColor(hex);
+                setBackgroundPhoto(null);
+              }}
+              photos={TERRAIN_PHOTOS}
+              backgroundPhoto={backgroundPhoto}
+              photoDim={photoDim}
+              onSelectPhoto={handleSelectPhoto}
+              onUploadPhoto={handleUploadPhoto}
+              onClearPhoto={() => setBackgroundPhoto(null)}
+              onPhotoDimChange={setPhotoDim}
               onTitleColorChange={setTitleColor}
               onTitleScaleChange={setTitleScale}
               onTitleOffsetYChange={setTitleOffsetY}

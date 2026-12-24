@@ -33,6 +33,11 @@ export interface UIStrings {
     color: string;
     route: string;
     terrain: string;
+    colorsTab: string;
+    photosTab: string;
+    uploadPhoto: string;
+    photoDim: string;
+    clearPhoto: string;
     title: string;
     titleAuto: string;
     titleSize: string;
@@ -169,6 +174,11 @@ export const I18N: Record<UILang, UIStrings> = {
       color: 'COLOR',
       route: 'ROUTE',
       terrain: 'TERRAIN',
+      colorsTab: 'Colors',
+      photosTab: 'Photos',
+      uploadPhoto: 'Upload photo',
+      photoDim: 'Dim',
+      clearPhoto: 'Clear',
       title: 'TITLE',
       titleAuto: 'Auto',
       titleSize: 'SIZE',
@@ -309,6 +319,11 @@ export const I18N: Record<UILang, UIStrings> = {
       color: 'สี',
       route: 'เส้นทาง',
       terrain: 'ภูมิประเทศ',
+      colorsTab: 'สี',
+      photosTab: 'ภาพถ่าย',
+      uploadPhoto: 'อัปโหลดภาพ',
+      photoDim: 'ความมืด',
+      clearPhoto: 'ล้าง',
       title: 'ชื่อเรื่อง',
       titleAuto: 'อัตโนมัติ',
       titleSize: 'ขนาด',

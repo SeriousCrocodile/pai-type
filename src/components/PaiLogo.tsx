@@ -2,52 +2,39 @@ import React from 'react';
 
 interface PaiLogoProps {
   routeColor: string;
-  compact?: boolean;
 }
 
-/** Custom geometric ไป + PAI TYPE wordmark tinted dynamically with active route color. */
-export const PaiLogo: React.FC<PaiLogoProps> = ({ routeColor, compact = false }) => {
+/** Minimal unboxed organic ไป mark tinted dynamically with the active route color. */
+export const PaiLogo: React.FC<PaiLogoProps> = ({ routeColor }) => {
   return (
     <a
       href="#studio"
-      className="group inline-flex items-center gap-2.5 select-none focus:outline-none"
-      aria-label="PAI TYPE (ไป) home"
+      className="group inline-flex items-center select-none focus:outline-none"
+      aria-label="ไป home"
     >
-      <span
-        className="flex h-8 w-8 items-center justify-center rounded-lg border transition-transform duration-200 group-hover:scale-105"
-        style={{
-          borderColor: `${routeColor}4D`,
-          backgroundColor: `${routeColor}14`,
-        }}
+      <svg
+        viewBox="0 0 88 46"
+        className="h-[34px] w-auto overflow-visible transition-transform duration-200 group-hover:scale-[1.03]"
+        fill="none"
+        aria-hidden="true"
       >
-        <svg viewBox="0 0 36 36" className="h-5 w-5" fill="none" aria-hidden="true">
-          {/* Geometric loopless ไป movement mark */}
-          <path
-            d="M7 27 C7 19 9 11 14 11 C17 11 17 15 17 19 L17 27 L27 27 L27 11"
-            stroke={routeColor}
-            strokeWidth="3.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="27" cy="6.5" r="2.1" fill={routeColor} />
-        </svg>
-      </span>
-      <span className="flex flex-col leading-none">
-        <span
-          className="text-[13px] font-bold tracking-[0.14em] transition-colors"
-          style={{ color: routeColor }}
-        >
-          PAI TYPE
-        </span>
-        {!compact && (
-          <span
-            className="mt-0.5 whitespace-nowrap font-mono text-[9px] tracking-[0.08em] opacity-70"
-            style={{ color: routeColor }}
-          >
-            ไป · 1:1 THAILAND
-          </span>
-        )}
-      </span>
+        {/* ไ (sara ai maimalai): vertical stem rising with authentic left-pointing top flourish */}
+        <path
+          d="M21 39 C21 31 20.5 22 22 14.5 C23.2 9.5 27.5 6.8 30 7.2 C25.5 7.4 16.5 7.8 9.5 6.8"
+          stroke={routeColor}
+          strokeWidth="3.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* ป (po pla): curved U-bowl with tall rising ascender */}
+        <path
+          d="M42 18.5 C42 26 42.2 33.5 47 37.5 C52 41 61 40.5 65.5 36.2 C69.5 32.5 70 25.5 70 19.5 L70 5.5"
+          stroke={routeColor}
+          strokeWidth="3.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
     </a>
   );
 };

@@ -12,11 +12,22 @@ import { hexToRgba, isLightHex } from '../data/palettes';
 import type { UIStrings } from '../data/i18n';
 import { SatelliteView } from './SatelliteView';
 
+export interface BackgroundPhotoState {
+  id?: string;
+  url: string;
+  label: string;
+  credit?: string;
+  sourceUrl?: string;
+  isCustom?: boolean;
+}
+
 interface TypeStudioProps {
   catalog: GlyphCatalog;
   thaiText: string;
   englishText: string;
   terrainColor: string;
+  backgroundPhoto: BackgroundPhotoState | null;
+  photoDim: number;
   routeColor: string;
   titleColor: string | null;
   titleScale: number;
@@ -45,6 +56,8 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
   thaiText,
   englishText,
   terrainColor,
+  backgroundPhoto,
+  photoDim,
   routeColor,
   titleColor,
   titleScale,
@@ -97,9 +110,13 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
   }, [hoveredGlyph, selectedGlyphKey, layout.glyphs]);
 
   const lightTerrain = isLightHex(terrainColor);
-  const fgText = lightTerrain ? '#141816' : '#F4F5F0';
+  const useLightInk = Boolean(backgroundPhoto) || !lightTerrain;
+  const fgText = useLightInk ? '#F4F5F0' : '#141816';
   const effectiveTitleColor = titleColor ?? fgText;
   const catalogEmpty = Object.keys(catalog.glyphs).length === 0;
+  const liveCoords = layout.glyphs[0]
+    ? `${layout.glyphs[0].variant.dms_lat} · ${layout.glyphs[0].variant.dms_lng}`
+    : "18°47'N · 98°59'E";
 
   const enTrimmed = englishText.trim().toUpperCase();
 
@@ -172,28 +189,30 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
       className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden transition-colors duration-500"
       style={{ backgroundColor: terrainColor, color: fgText }}
     >
-      {/* Ultra-subtle topographic graticule background (keeps 75%+ pure negative space) */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage: `linear-gradient(to right, ${hexToRgba(routeColor, lightTerrain ? 0.06 : 0.045)} 1px, transparent 1px), linear-gradient(to bottom, ${hexToRgba(routeColor, lightTerrain ? 0.06 : 0.045)} 1px, transparent 1px)`,
-          backgroundSize: '120px 120px',
-        }}
-      />
+      {/* Optional full-bleed Thailand photo background + dark scrim */}
+      {backgroundPhoto && (
+        <>
+          <img
+            src={backgroundPhoto.url}
+            alt={backgroundPhoto.label}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 transition-opacity duration-200"
+            style={{
+              background: `linear-gradient(180deg, rgba(8,12,10,${Math.min(0.85, photoDim / 100 + 0.08).toFixed(2)}) 0%, rgba(8,12,10,${(photoDim / 100).toFixed(2)}) 45%, rgba(8,12,10,${Math.min(0.88, photoDim / 100 + 0.16).toFixed(2)}) 100%)`,
+            }}
+          />
+        </>
+      )}
 
-      {/* Corner cartographic crosshair ticks */}
-      <div className="pointer-events-none absolute inset-6 hidden sm:block">
+      {/* Quiet live DMS coordinates only */}
+      <div className="pointer-events-none absolute top-[72px] left-4 z-10 hidden sm:left-8 sm:block">
         <span
-          className="absolute top-12 left-0 font-mono text-[9.5px] opacity-40"
-          style={{ color: routeColor }}
+          className="font-mono text-[9.5px] tracking-[0.06em] opacity-50"
+          style={{ color: backgroundPhoto ? '#F4F5F0' : routeColor }}
         >
-          18°04&apos;N · 98°26&apos;E
-        </span>
-        <span
-          className="absolute top-12 right-0 font-mono text-[9.5px] opacity-40"
-          style={{ color: routeColor }}
-        >
-          EPSG:3857 · 1:1
+          {liveCoords}
         </span>
       </div>
 
@@ -427,11 +446,30 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
         </div>
 
         {/* Subtle interactive affordance note */}
-        <p className="mt-8 font-mono text-[9.5px] tracking-[0.06em] opacity-45">
+        <p className="mt-8 font-mono text-[9.5px] tracking-[0.06em] opacity-50">
           {t.studio.hoverHint}
-          {layout.totalPoints > 0 ? `  ·  ${layout.totalPoints} GPS pts` : ''}
         </p>
       </div>
+
+      {/* Subtle photo attribution when a curated photo background is active */}
+      {backgroundPhoto && backgroundPhoto.credit && !backgroundPhoto.isCustom && (
+        <div className="pointer-events-auto absolute right-4 bottom-24 z-20 hidden sm:right-8 sm:block">
+          {backgroundPhoto.sourceUrl ? (
+            <a
+              href={backgroundPhoto.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-[8.5px] tracking-[0.04em] text-white/55 transition hover:text-white/90"
+            >
+              {backgroundPhoto.label} — {backgroundPhoto.credit}
+            </a>
+          ) : (
+            <span className="font-mono text-[8.5px] tracking-[0.04em] text-white/55">
+              {backgroundPhoto.label} — {backgroundPhoto.credit}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Collapsible Floating Satellite Proof Panel */}
       {satelliteOpen && proofGlyph && (

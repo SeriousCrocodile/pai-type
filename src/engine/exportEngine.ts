@@ -30,6 +30,8 @@ export interface ExportParams {
   englishText: string;
   catalog: GlyphCatalog;
   terrain: string;
+  backgroundPhotoUrl?: string | null;
+  photoDim?: number;
   route: string;
   titleColor?: string | null;
   titleScale?: number;
@@ -43,48 +45,36 @@ export interface ExportParams {
   layerMode: LayerMode;
 }
 
-function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number, strokeRgba: string) {
-  ctx.save();
-  ctx.strokeStyle = strokeRgba;
-  ctx.lineWidth = 1.5;
-
-  const step = Math.round(Math.min(w, h) / 10);
-  for (let x = step; x < w; x += step) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, h);
-    ctx.stroke();
-  }
-  for (let y = step; y < h; y += step) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
-  }
-  ctx.restore();
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load background image: ${src}`));
+    img.src = src;
+  });
 }
 
-function drawCornerTicks(ctx: CanvasRenderingContext2D, w: number, h: number, color: string) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2.5;
-  const pad = Math.round(w * 0.045);
-  const len = 28;
-
-  const corners = [
-    [pad, pad, 1, 1],
-    [w - pad, pad, -1, 1],
-    [pad, h - pad, 1, -1],
-    [w - pad, h - pad, -1, -1],
-  ];
-  for (const [cx, cy, dx, dy] of corners) {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + dy * len);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(cx + dx * len, cy);
-    ctx.stroke();
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  w: number,
+  h: number,
+) {
+  const srcRatio = img.naturalWidth / img.naturalHeight;
+  const dstRatio = w / h;
+  let sx = 0;
+  let sy = 0;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+  if (srcRatio > dstRatio) {
+    sw = img.naturalHeight * dstRatio;
+    sx = (img.naturalWidth - sw) / 2;
+  } else {
+    sh = img.naturalWidth / dstRatio;
+    sy = (img.naturalHeight - sh) / 2;
   }
-  ctx.restore();
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 }
 
 function uniqueTelemetryGlyphs(glyphs: PlacedGlyph[]): PlacedGlyph[] {
@@ -122,29 +112,40 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
     throw new Error('Could not initialize 2D canvas context');
   }
 
-  const lightTerrain = isLightHex(params.terrain);
+  const hasPhoto = Boolean(params.backgroundPhotoUrl);
+  const lightTerrain = !hasPhoto && isLightHex(params.terrain);
   const fgText = lightTerrain ? '#141816' : '#F4F5F0';
   const effectiveTitleColor = params.titleColor ?? fgText;
   const titleScalePct = params.titleScale ?? 100;
   const titleOffsetYUnits = params.titleOffsetY ?? 0;
-  const gridColor = hexToRgba(params.route, lightTerrain ? 0.1 : 0.08);
-  const mutedColor = hexToRgba(fgText, 0.56);
+  const mutedColor = hexToRgba(fgText, hasPhoto ? 0.72 : 0.56);
 
-  // 1. Background terrain
+  // 1. Background terrain or curated/uploaded photo
   ctx.fillStyle = params.terrain;
   ctx.fillRect(0, 0, w, h);
-  drawGrid(ctx, w, h, gridColor);
-  drawCornerTicks(ctx, w, h, hexToRgba(params.route, 0.45));
+
+  if (params.backgroundPhotoUrl) {
+    const img = await loadImage(params.backgroundPhotoUrl);
+    drawCoverImage(ctx, img, w, h);
+    const dim = Math.max(0, Math.min(75, params.photoDim ?? 28)) / 100;
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, `rgba(8, 12, 10, ${Math.min(0.85, dim + 0.08).toFixed(2)})`);
+    grad.addColorStop(0.45, `rgba(8, 12, 10, ${dim.toFixed(2)})`);
+    grad.addColorStop(0.75, `rgba(8, 12, 10, ${Math.min(0.86, dim + 0.24).toFixed(2)})`);
+    grad.addColorStop(1, `rgba(8, 12, 10, ${Math.min(0.92, dim + 0.42).toFixed(2)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
 
   const pad = Math.round(w * 0.06);
   const headerY = Math.round(h * 0.068);
 
-  // Top metadata header
+  // Top minimal header
   ctx.save();
   ctx.fillStyle = params.route;
-  ctx.font = `600 ${Math.round(w * 0.017)}px "Space Grotesk", sans-serif`;
+  ctx.font = `600 ${Math.round(w * 0.022)}px "Noto Sans Thai", sans-serif`;
   ctx.textBaseline = 'middle';
-  ctx.fillText('PAI TYPE  ·  ไป', pad, headerY);
+  ctx.fillText('ไป', pad, headerY);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = mutedColor;

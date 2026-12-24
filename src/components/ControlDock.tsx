@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Download, Lock, MapPin, RotateCcw, Satellite, Shuffle } from 'lucide-react';
+import { ChevronDown, Download, Lock, MapPin, RotateCcw, Satellite, Shuffle, Upload, X } from 'lucide-react';
+import type { TerrainPhoto } from '../data/photos';
+import type { BackgroundPhotoState } from './TypeStudio';
 import {
   PRESET_CATEGORIES,
   type PresetCategory,
@@ -47,6 +49,13 @@ interface ControlDockProps {
   onWayTypeChange: (w: WayTypeFilter) => void;
   routeColor: string;
   terrainColor: string;
+  photos: TerrainPhoto[];
+  backgroundPhoto: BackgroundPhotoState | null;
+  photoDim: number;
+  onSelectPhoto: (photo: TerrainPhoto) => void;
+  onUploadPhoto: (file: File) => void;
+  onClearPhoto: () => void;
+  onPhotoDimChange: (v: number) => void;
   titleColor: string | null;
   titleScale: number;
   titleOffsetY: number;
@@ -97,6 +106,13 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   onWayTypeChange,
   routeColor,
   terrainColor,
+  photos,
+  backgroundPhoto,
+  photoDim,
+  onSelectPhoto,
+  onUploadPhoto,
+  onClearPhoto,
+  onPhotoDimChange,
   titleColor,
   titleScale,
   titleOffsetY,
@@ -119,6 +135,8 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   const [popoverAnchor, setPopoverAnchor] = useState<{ left: number; bottom: number } | null>(null);
   const [activeCategory, setActiveCategory] = useState<PresetCategory>('cities');
   const [sourceTab, setSourceTab] = useState<'regions' | 'hubs'>('hubs');
+  const [terrainTab, setTerrainTab] = useState<'colors' | 'photos'>('photos');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
 
   const effectiveTitleColor = titleColor ?? (isLightHex(terrainColor) ? '#141816' : '#F4F5F0');
@@ -325,10 +343,19 @@ export const ControlDock: React.FC<ControlDockProps> = ({
             <button
               type="button"
               onClick={(e) => togglePopover('terrain', e)}
-              className="h-6 w-6 cursor-pointer rounded-full border-2 border-black/15 shadow-inner transition hover:scale-110"
+              className="h-6 w-6 cursor-pointer overflow-hidden rounded-full border-2 border-black/15 shadow-inner transition hover:scale-110"
               style={{ backgroundColor: terrainColor }}
+              title={backgroundPhoto ? backgroundPhoto.label : terrainColor}
               aria-label={t.dock.terrain}
-            />
+            >
+              {backgroundPhoto && (
+                <img
+                  src={backgroundPhoto.url}
+                  alt={backgroundPhoto.label}
+                  className="h-full w-full object-cover"
+                />
+              )}
+            </button>
           </div>
 
           <div className="flex flex-col items-center gap-0.5">
@@ -680,34 +707,149 @@ export const ControlDock: React.FC<ControlDockProps> = ({
         </div>
       )}
 
-      {/* Terrain Color Popover */}
+      {/* Terrain Color & Photo Library Popover */}
       {openPopover === 'terrain' && popoverAnchor && (
         <div
-          className="pai-modal-in pointer-events-auto fixed z-50 grid w-44 grid-cols-4 gap-1.5 rounded-xl border border-black/10 bg-white p-2.5 shadow-2xl"
+          className="pai-modal-in pointer-events-auto fixed z-50 w-[min(360px,calc(100vw-24px))] rounded-2xl border border-black/10 bg-white p-2.5 text-[#1A1C19] shadow-2xl"
           style={{
-            left: `${Math.max(12, Math.min(window.innerWidth - 188, popoverAnchor.left - 88))}px`,
+            left: `${Math.max(12, Math.min(window.innerWidth - 372, popoverAnchor.left - 180))}px`,
             bottom: `${popoverAnchor.bottom}px`,
           }}
         >
-          {TERRAIN_SWATCHES.map((hex) => (
+          <div className="mb-2.5 grid grid-cols-2 gap-1 rounded-xl bg-[#F1F3EE] p-1">
             <button
-              key={hex}
               type="button"
-              onClick={() => {
-                onTerrainColorChange(hex);
-                setOpenPopover(null);
-                setPopoverAnchor(null);
-              }}
-              className={`h-7 w-7 cursor-pointer rounded-full border transition hover:scale-110 ${
-                terrainColor.toLowerCase() === hex.toLowerCase()
-                  ? 'ring-2 ring-[#1A1C19] ring-offset-1'
-                  : 'border-black/15'
+              onClick={() => setTerrainTab('colors')}
+              className={`cursor-pointer rounded-lg px-2 py-1 font-mono text-[9.5px] font-semibold transition ${
+                terrainTab === 'colors'
+                  ? 'bg-[#1A1C19] text-white shadow-sm'
+                  : 'text-black/60 hover:text-black'
               }`}
-              style={{ backgroundColor: hex }}
-              title={hex}
-              aria-label={hex}
-            />
-          ))}
+            >
+              {t.dock.colorsTab}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTerrainTab('photos')}
+              className={`cursor-pointer rounded-lg px-2 py-1 font-mono text-[9.5px] font-semibold transition ${
+                terrainTab === 'photos'
+                  ? 'bg-[#1A1C19] text-white shadow-sm'
+                  : 'text-black/60 hover:text-black'
+              }`}
+            >
+              {t.dock.photosTab} <span className="opacity-60">{photos.length}</span>
+            </button>
+          </div>
+
+          {terrainTab === 'colors' ? (
+            <div className="grid grid-cols-4 gap-2 p-1">
+              {TERRAIN_SWATCHES.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => {
+                    onTerrainColorChange(hex);
+                    setOpenPopover(null);
+                    setPopoverAnchor(null);
+                  }}
+                  className={`h-8 w-full cursor-pointer rounded-lg border transition hover:scale-105 ${
+                    !backgroundPhoto && terrainColor.toLowerCase() === hex.toLowerCase()
+                      ? 'ring-2 ring-[#1A1C19] ring-offset-1'
+                      : 'border-black/15'
+                  }`}
+                  style={{ backgroundColor: hex }}
+                  title={hex}
+                  aria-label={hex}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-3 gap-1.5">
+                {photos.map((photo) => {
+                  const active = backgroundPhoto?.id === photo.id;
+                  return (
+                    <button
+                      key={photo.id}
+                      type="button"
+                      onClick={() => onSelectPhoto(photo)}
+                      className={`group relative aspect-[3/2] cursor-pointer overflow-hidden rounded-lg border text-left transition ${
+                        active
+                          ? 'border-[#1A1C19] ring-2 ring-[#1A1C19] ring-offset-1'
+                          : 'border-black/10 hover:border-black/35'
+                      }`}
+                      title={`${photo.name} — ${photo.credit} (${photo.license})`}
+                    >
+                      <img
+                        src={photo.url}
+                        alt={photo.name}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                      <span className="absolute right-1.5 bottom-1 left-1.5 truncate font-mono text-[8.5px] font-medium text-white">
+                        {photo.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    onUploadPhoto(file);
+                    e.target.value = '';
+                  }
+                }}
+              />
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-black/12 bg-[#F4F5F2] px-2.5 font-mono text-[9px] font-semibold text-[#1A1C19] transition hover:bg-[#1A1C19] hover:text-white"
+                >
+                  <Upload className="h-3 w-3" />
+                  <span>{t.dock.uploadPhoto}</span>
+                </button>
+                {backgroundPhoto && (
+                  <button
+                    type="button"
+                    onClick={onClearPhoto}
+                    className="inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded-lg border border-black/12 bg-white px-2.5 font-mono text-[9px] font-medium text-black/70 transition hover:border-black/30 hover:text-black"
+                  >
+                    <X className="h-3 w-3" />
+                    <span>{t.dock.clearPhoto}</span>
+                  </button>
+                )}
+              </div>
+
+              {backgroundPhoto && (
+                <label className="flex flex-col gap-1 border-t border-black/8 pt-2">
+                  <span className="flex justify-between font-mono text-[8.5px] font-medium uppercase tracking-[0.08em] text-black/55">
+                    <span>{t.dock.photoDim}</span>
+                    <span className="text-black/90">{photoDim}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={75}
+                    step={1}
+                    value={photoDim}
+                    onChange={(e) => onPhotoDimChange(Number(e.target.value))}
+                    className="pai-slider w-full"
+                    style={{ background: sliderBackground(photoDim, 0, 75) }}
+                  />
+                </label>
+              )}
+            </div>
+          )}
         </div>
       )}
 
