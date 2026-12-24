@@ -1,6 +1,12 @@
 import type { GlyphCatalog } from '../types/glyph';
 import { hexToRgba, isLightHex } from '../data/palettes';
-import { layoutThaiWord, type LayerMode, type PlacedGlyph, type RegionFilter } from './thaiLayout';
+import {
+  computeInterlacedChars,
+  layoutThaiWord,
+  type LayerMode,
+  type PlacedGlyph,
+  type RegionFilter,
+} from './thaiLayout';
 
 export type ExportFormat = 'png-1-1' | 'png-9-16' | 'png-4-5';
 
@@ -161,17 +167,22 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
   const enTrimmed = params.englishText.trim().toUpperCase();
   const enCenterX = vb.x + vb.width / 2;
   const enCenterY = layout.englishBandY;
-  const baseEnSize = 44;
-  const estEnBase = enTrimmed.length * baseEnSize * 0.72;
-  const maxEnAllowed = Math.max(vb.width * 1.15, 220);
+  const LETTER_SPACING_EM = 0.04;
+  const baseEnSize = 48;
+  const probe = computeInterlacedChars(enTrimmed, baseEnSize, LETTER_SPACING_EM, enCenterX, enCenterY, layout.glyphs);
+  const maxEnAllowed = Math.max(vb.width * 1.18, 240);
   const enFontUnits =
-    enTrimmed && estEnBase > maxEnAllowed
-      ? Math.max(22, Math.min(46, (maxEnAllowed / estEnBase) * baseEnSize))
-      : Math.min(46, baseEnSize);
-  const enEstWidth = enTrimmed.length * enFontUnits * 0.72;
+    enTrimmed && probe.totalWidth > maxEnAllowed
+      ? Math.max(24, Math.min(50, (maxEnAllowed / probe.totalWidth) * baseEnSize))
+      : Math.min(50, baseEnSize);
+  const interlaced =
+    !enTrimmed || Math.abs(enFontUnits - baseEnSize) < 0.01
+      ? probe
+      : computeInterlacedChars(enTrimmed, enFontUnits, LETTER_SPACING_EM, enCenterX, enCenterY, layout.glyphs);
+
   const effectiveW =
     enTrimmed && (params.layerMode === 'interlaced' || params.layerMode === 'overlay')
-      ? Math.max(vb.width, enEstWidth + 64)
+      ? Math.max(vb.width, interlaced.totalWidth + 68)
       : vb.width;
 
   const targetMaxW = stageW * 0.86;
@@ -200,38 +211,45 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
     ctx.restore();
   };
 
-  // Unified 3-pass weave coordinate space matching TypeStudio.tsx exactly
+  // Unified 3-layer flush weave matching TypeStudio.tsx (BELÉM style, 100% solid, zero halo)
   ctx.save();
   ctx.translate(tx, ty);
   ctx.scale(scale, scale);
 
-  const drawEnglishInUnits = (alpha: number, withKnockout: boolean) => {
+  const drawInterlacedPass = (targetLayer: 'back' | 'front') => {
     if (!enTrimmed) return;
     ctx.save();
     ctx.font = `700 ${enFontUnits}px "Space Grotesk", sans-serif`;
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    if ('letterSpacing' in ctx) {
-      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${(enFontUnits * 0.09).toFixed(2)}px`;
-    }
-    if (withKnockout) {
-      ctx.strokeStyle = params.terrain;
-      ctx.lineWidth = Math.max(2.0, thaiStrokeUnits * 0.45);
-      ctx.lineJoin = 'round';
-      ctx.strokeText(enTrimmed, enCenterX, enCenterY);
-    }
-    ctx.globalAlpha = alpha;
     ctx.fillStyle = fgText;
-    ctx.fillText(enTrimmed, enCenterX, enCenterY);
+    ctx.globalAlpha = 1;
+    for (const item of interlaced.chars) {
+      if (item.layer === targetLayer && item.char.trim().length > 0) {
+        ctx.fillText(item.char, item.x, enCenterY);
+      }
+    }
     ctx.restore();
   };
 
   // Overlay mode places faint English BEHIND all Thai strokes
-  if (params.layerMode === 'overlay') {
-    drawEnglishInUnits(0.18, false);
+  if (params.layerMode === 'overlay' && enTrimmed) {
+    ctx.save();
+    ctx.font = `700 ${enFontUnits}px "Space Grotesk", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = fgText;
+    ctx.fillText(enTrimmed, enCenterX, enCenterY);
+    ctx.restore();
   }
 
-  // Pass 1: Full Under-Layer Thai GPS movement strokes
+  // Layer 1 (BACK): Indivisible English letters behind continuous Thai strokes
+  if (params.layerMode === 'interlaced') {
+    drawInterlacedPass('back');
+  }
+
+  // Layer 2 (MIDDLE): ALL Thai GPS strokes — 100% intact, unbroken
   ctx.strokeStyle = params.route;
   ctx.lineWidth = thaiStrokeUnits;
   ctx.lineCap = 'round';
@@ -244,34 +262,9 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
     }
   }
 
-  // Pass 2: Interlaced English wordmark (passes IN FRONT of under-layer Thai)
+  // Layer 3 (FRONT): Alternating indivisible English letters in front of Thai strokes
   if (params.layerMode === 'interlaced') {
-    drawEnglishInUnits(0.94, true);
-  }
-
-  // Pass 3: Foreground Over-Layer Thai segments (weave cleanly IN FRONT of English)
-  if (params.layerMode === 'interlaced' && layout.glyphs.length > 0) {
-    for (const g of layout.glyphs) {
-      for (const subD of g.overPassPaths) {
-        const subPath = new Path2D(subD);
-        // Knockout halo (butt cap prevents dark notches at split seams)
-        ctx.save();
-        ctx.globalAlpha = 0.96;
-        ctx.strokeStyle = params.terrain;
-        ctx.lineWidth = thaiStrokeUnits + 3.0;
-        ctx.lineCap = 'butt';
-        ctx.lineJoin = 'round';
-        ctx.stroke(subPath);
-        ctx.restore();
-
-        // Foreground route stroke
-        ctx.strokeStyle = params.route;
-        ctx.lineWidth = thaiStrokeUnits;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.stroke(subPath);
-      }
-    }
+    drawInterlacedPass('front');
   }
   ctx.restore();
 

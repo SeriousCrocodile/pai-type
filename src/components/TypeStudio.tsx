@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ExternalLink, Maximize2, X } from 'lucide-react';
 import type { GlyphCatalog, GlyphEntry } from '../types/glyph';
 import {
+  computeInterlacedChars,
   layoutThaiWord,
   type LayerMode,
   type PlacedGlyph,
@@ -102,28 +103,33 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
 
   const { viewBox, contentBounds } = layout;
 
-  // Unified SVG English metrics for true physical OVER/UNDER interlacing
+  // Unified SVG English metrics (BELÉM-inspired monumental solid display)
   const enCenterX = contentBounds.x + contentBounds.width / 2;
   const enCenterY = layout.englishBandY;
+  const LETTER_SPACING_EM = 0.04;
+
   const enMetrics = useMemo(() => {
-    if (!enTrimmed) return { fontSize: 44, estWidth: 0 };
-    const base = 44;
-    const estBase = enTrimmed.length * base * 0.72;
-    const maxAllowed = Math.max(contentBounds.width * 1.15, 220);
+    if (!enTrimmed) return { fontSize: 48, interlaced: { chars: [], totalWidth: 0, startX: enCenterX } };
+    const base = 48;
+    const probe = computeInterlacedChars(enTrimmed, base, LETTER_SPACING_EM, enCenterX, enCenterY, layout.glyphs);
+    const maxAllowed = Math.max(contentBounds.width * 1.18, 240);
     const fontSize =
-      estBase > maxAllowed ? Math.max(22, Math.min(46, (maxAllowed / estBase) * base)) : Math.min(46, base);
-    return {
-      fontSize,
-      estWidth: enTrimmed.length * fontSize * 0.72,
-    };
-  }, [enTrimmed, contentBounds.width]);
+      probe.totalWidth > maxAllowed
+        ? Math.max(24, Math.min(50, (maxAllowed / probe.totalWidth) * base))
+        : Math.min(50, base);
+    const interlaced =
+      Math.abs(fontSize - base) < 0.01
+        ? probe
+        : computeInterlacedChars(enTrimmed, fontSize, LETTER_SPACING_EM, enCenterX, enCenterY, layout.glyphs);
+    return { fontSize, interlaced };
+  }, [enTrimmed, contentBounds.width, enCenterX, enCenterY, layout.glyphs]);
 
   // Expand SVG viewBox horizontally if English wordmark is wider than short Thai words (e.g. ไป + PAI / GO)
   const effectiveViewBox = useMemo(() => {
     if (!enTrimmed || (layerMode !== 'interlaced' && layerMode !== 'overlay')) {
       return viewBox;
     }
-    const minW = Math.max(viewBox.width, enMetrics.estWidth + 64);
+    const minW = Math.max(viewBox.width, enMetrics.interlaced.totalWidth + 68);
     if (minW <= viewBox.width) return viewBox;
     return {
       x: enCenterX - minW / 2,
@@ -131,7 +137,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
       width: minW,
       height: viewBox.height,
     };
-  }, [viewBox, enTrimmed, layerMode, enMetrics.estWidth, enCenterX]);
+  }, [viewBox, enTrimmed, layerMode, enMetrics.interlaced.totalWidth, enCenterX]);
 
   const strokeScaled = Math.max(2.2, stroke * 0.42);
   const labelSize = Math.max(4.6, Math.min(7.2, effectiveViewBox.height * 0.036));
@@ -175,7 +181,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
             layerMode === 'stacked' ? 'gap-4' : ''
           }`}
         >
-          {/* Layer 1–4 unified SVG canvas (true OVER/UNDER bilingual interlacing) */}
+          {/* Layer 1–4 unified SVG canvas (clean per-letter flush OVER/UNDER weave, BELÉM style) */}
           {layout.glyphs.length > 0 ? (
             <svg
               viewBox={`${effectiveViewBox.x} ${effectiveViewBox.y} ${effectiveViewBox.width} ${effectiveViewBox.height}`}
@@ -184,7 +190,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
               role="img"
               aria-label={`PAI TYPE composition for ${thaiText}`}
             >
-              {/* Overlay mode places faint English BEHIND all Thai strokes */}
+              {/* Overlay mode places faint solid English BEHIND all Thai strokes */}
               {enTrimmed && layerMode === 'overlay' && (
                 <text
                   x={enCenterX}
@@ -197,7 +203,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                     fontFamily: '"Space Grotesk", sans-serif',
                     fontWeight: 700,
                     fontSize: `${enMetrics.fontSize}px`,
-                    letterSpacing: '0.09em',
+                    letterSpacing: `${LETTER_SPACING_EM}em`,
                     userSelect: 'none',
                   }}
                 >
@@ -205,12 +211,37 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                 </text>
               )}
 
-              {/* Layer 1: Full Under-Layer Thai GPS strokes */}
+              {/* Layer 1 (BACK): Indivisible English letters sitting BEHIND continuous Thai strokes (100% solid, zero halo) */}
+              {enTrimmed && layerMode === 'interlaced' && (
+                <text
+                  x={enCenterX}
+                  y={enCenterY}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={fgText}
+                  style={{
+                    fontFamily: '"Space Grotesk", sans-serif',
+                    fontWeight: 700,
+                    fontSize: `${enMetrics.fontSize}px`,
+                    letterSpacing: `${LETTER_SPACING_EM}em`,
+                    userSelect: 'none',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  {enMetrics.interlaced.chars.map((item, i) => (
+                    <tspan key={`b-${i}`} fillOpacity={item.layer === 'back' ? 1 : 0}>
+                      {item.char}
+                    </tspan>
+                  ))}
+                </text>
+              )}
+
+              {/* Layer 2 (MIDDLE): ALL Thai GPS strokes — 100% intact, unbroken, flush contact */}
               <g className="pointer-events-none">
                 {layout.glyphs.map((g) => {
                   const isHovered = hoveredKey === g.key;
                   return (
-                    <React.Fragment key={`under-${g.key}`}>
+                    <React.Fragment key={`thai-${g.key}`}>
                       <path
                         d={g.pathD}
                         fill="none"
@@ -238,7 +269,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                 })}
               </g>
 
-              {/* Layer 2: Interlaced English wordmark (passes IN FRONT of under-layer Thai with crisp knockout halo) */}
+              {/* Layer 3 (FRONT): Alternating English letters sitting IN FRONT of Thai strokes (100% solid, zero halo) */}
               {enTrimmed && layerMode === 'interlaced' && (
                 <text
                   x={enCenterX}
@@ -246,66 +277,21 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                   textAnchor="middle"
                   dominantBaseline="central"
                   fill={fgText}
-                  fillOpacity={0.94}
-                  stroke={terrainColor}
-                  strokeWidth={Math.max(2.0, strokeScaled * 0.45)}
-                  strokeLinejoin="round"
                   style={{
                     fontFamily: '"Space Grotesk", sans-serif',
                     fontWeight: 700,
                     fontSize: `${enMetrics.fontSize}px`,
-                    letterSpacing: '0.09em',
-                    paintOrder: 'stroke fill',
+                    letterSpacing: `${LETTER_SPACING_EM}em`,
                     userSelect: 'none',
                     pointerEvents: 'none',
                   }}
                 >
-                  {enTrimmed}
+                  {enMetrics.interlaced.chars.map((item, i) => (
+                    <tspan key={`f-${i}`} fillOpacity={item.layer === 'front' ? 1 : 0}>
+                      {item.char}
+                    </tspan>
+                  ))}
                 </text>
-              )}
-
-              {/* Layer 3: Foreground Over-Layer Thai segments (weave cleanly IN FRONT of English letters) */}
-              {layerMode === 'interlaced' && (
-                <g className="pointer-events-none">
-                  {layout.glyphs.map((g) => {
-                    const isHovered = hoveredKey === g.key;
-                    return g.overPassPaths.map((subD, si) => (
-                      <React.Fragment key={`over-${g.key}-${si}`}>
-                        <path
-                          d={subD}
-                          fill="none"
-                          stroke={terrainColor}
-                          strokeWidth={strokeScaled + 3.0}
-                          strokeLinecap="butt"
-                          strokeLinejoin="round"
-                          opacity={0.96}
-                        />
-                        <path
-                          d={subD}
-                          fill="none"
-                          stroke={routeColor}
-                          strokeWidth={isHovered ? strokeScaled + 1.0 : strokeScaled}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="transition-[stroke-width] duration-150"
-                        />
-                        {currentOn && (
-                          <path
-                            d={subD}
-                            fill="none"
-                            stroke={fgText}
-                            strokeWidth={Math.max(1.0, strokeScaled * 0.32)}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeDasharray="10 18"
-                            className="pai-current-anim"
-                            opacity={0.85}
-                          />
-                        )}
-                      </React.Fragment>
-                    ));
-                  })}
-                </g>
               )}
 
               {/* Layer 4: Interactive Hitboxes & Hover GPS Reticles on top of everything */}
