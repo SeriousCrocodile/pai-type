@@ -55,7 +55,8 @@ export const DestinationsGallery: React.FC<DestinationsGalleryProps> = ({
             const layout = layoutThaiWord(pw.thai, catalog, {
               flow: 15,
               turbulence: 0,
-              regionFilter: pw.region === 'All' ? 'All' : pw.region,
+              sourceFilter: pw.region === 'All' ? 'All' : `region:${pw.region}`,
+              wayTypeFilter: 'all',
               variantOverrides: {},
             });
             const hasGlyphs = layout.glyphs.length > 0;

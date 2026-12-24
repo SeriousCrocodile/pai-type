@@ -98,13 +98,13 @@ export const SatelliteModal: React.FC<SatelliteModalProps> = ({
 
           <div className="flex flex-col justify-between gap-4 md:col-span-5">
             <div className="space-y-4">
-              {/* Variant Switcher */}
+              {/* Variant Switcher (all real province/city hubs) */}
               {entry.variants.length > 1 && (
                 <div>
                   <p className="mb-2 font-mono text-[9.5px] uppercase tracking-[0.12em] text-white/50">
                     {t.atlas.variant} ({entry.variants.length})
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pr-1">
                     {entry.variants.map((v, idx) => {
                       const active = idx === variantIdx;
                       return (
@@ -112,14 +112,14 @@ export const SatelliteModal: React.FC<SatelliteModalProps> = ({
                           key={v.id}
                           type="button"
                           onClick={() => setVariantIdx(idx)}
-                          className="cursor-pointer rounded-lg border px-2.5 py-1.5 font-mono text-[10px] transition"
+                          className="cursor-pointer rounded-lg border px-2 py-1 font-mono text-[9.5px] transition"
                           style={{
                             borderColor: active ? routeColor : 'rgba(255,255,255,0.12)',
                             backgroundColor: active ? `${routeColor}20` : 'rgba(255,255,255,0.04)',
                             color: active ? routeColor : 'rgba(255,255,255,0.72)',
                           }}
                         >
-                          {idx} · {v.region}
+                          {v.source_id ? v.source_id.replace(/-/g, ' ') : `${idx} · ${v.region}`}
                         </button>
                       );
                     })}

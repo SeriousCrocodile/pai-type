@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Extract real Thai movement corridors from OpenStreetMap Overpass API.
 
-Queries 11 corridors across North, Central, and South Thailand, caches raw
-Overpass JSON responses under data/raw_osm/, stitches adjacent OSM ways into
-continuous polylines, computes haversine length and sinuosity, and writes
-data/processed/polylines.json.
+Queries 16 corridors across 4 regions (North, Isan, Central, South) and 13
+province/city hubs in Thailand, caches raw Overpass JSON responses under
+data/raw_osm/, stitches adjacent OSM ways into continuous polylines (roads,
+rivers, and khlongs only — ZERO coastlines), computes haversine length and
+sinuosity, and writes data/processed/polylines.json.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ THAI_LAT_MAX = 20.5
 THAI_LNG_MIN = 97.3
 THAI_LNG_MAX = 105.7
 
-# Known Lao-side rivers inside the central_mekong bbox (not inside Thailand).
+# Known Lao-side rivers inside border bboxes (central_mekong, isan_ubon).
 LAO_RIVER_EXCLUSIONS = (
     "nam ngum",
     "nam sang",
@@ -64,15 +65,43 @@ LAO_RIVER_EXCLUSIONS = (
     "nam ngiep",
     "nam xan",
     "nam mak",
+    "se don",
+    "sedon",
+    "xe don",
+    "xedon",
+    "se done",
+    "se bang",
+    "xe bang",
+    "houay ",
+    "huay bang",
 )
 LAO_SCRIPT_RE = re.compile(r"[\u0e80-\u0eff]")
+
+VALID_FEATURE_TYPES = ("road", "river", "khlong")
+REGIONS_ORDER = ("North", "Isan", "Central", "South")
+SOURCE_IDS_ORDER = (
+    "chiang-mai-pai",
+    "nan",
+    "mekong-loei",
+    "khon-kaen",
+    "ubon",
+    "bangkok",
+    "samut-sakhon",
+    "ayutthaya",
+    "phuket",
+    "hat-yai-songkhla",
+    "nakhon-si-thammarat",
+    "surat-thani",
+    "krabi-trang",
+)
 
 EARTH_RADIUS_KM = 6371.0088
 
 CORRIDORS: list[dict[str, Any]] = [
-    # North
+    # North — chiang-mai-pai
     {
         "id": "north_r1095",
+        "source_id": "chiang-mai-pai",
         "region": "North",
         "bbox": (19.05, 98.05, 19.55, 98.95),
         "query_body": (
@@ -82,27 +111,12 @@ CORRIDORS: list[dict[str, Any]] = [
             "road": "Highway 1095 Mountain Road",
             "river": "Pai River",
             "khlong": "Pai Channel",
-            "coastline": "Northern Water Edge",
         },
         "priority_refs": ("1095",),
     },
     {
-        "id": "north_nan_roads",
-        "region": "North",
-        "bbox": (18.80, 100.65, 19.45, 101.30),
-        "query_body": (
-            'way["highway"~"^(primary|secondary|tertiary)$"]({bbox});'
-        ),
-        "defaults": {
-            "road": "Nan Highland Road",
-            "river": "Nan River",
-            "khlong": "Nan Irrigation Canal",
-            "coastline": "Nan Water Edge",
-        },
-        "priority_refs": ("3", "1081", "1148", "1256"),
-    },
-    {
         "id": "north_inthanon",
+        "source_id": "chiang-mai-pai",
         "region": "North",
         "bbox": (18.42, 98.45, 18.75, 98.95),
         "query_body": (
@@ -113,28 +127,126 @@ CORRIDORS: list[dict[str, Any]] = [
             "road": "Doi Inthanon Route 1009",
             "river": "Ping River",
             "khlong": "Chiang Mai Canal",
-            "coastline": "Chiang Mai Water Edge",
         },
         "priority_refs": ("1009", "108"),
     },
-    # Central
+    # North — nan
+    {
+        "id": "north_nan_roads",
+        "source_id": "nan",
+        "region": "North",
+        "bbox": (18.80, 100.65, 19.45, 101.30),
+        "query_body": (
+            'way["highway"~"^(primary|secondary|tertiary)$"]({bbox});'
+        ),
+        "defaults": {
+            "road": "Nan Highland Road",
+            "river": "Nan River",
+            "khlong": "Nan Irrigation Canal",
+        },
+        "priority_refs": ("3", "1081", "1148", "1256"),
+    },
+    {
+        "id": "north_nan_river",
+        "source_id": "nan",
+        "region": "North",
+        "bbox": (18.65, 100.65, 19.35, 101.05),
+        "query_body": (
+            'way["waterway"="river"]({bbox});'
+        ),
+        "defaults": {
+            "road": "Nan Riverside Road",
+            "river": "Nan River",
+            "khlong": "Nan Irrigation Canal",
+        },
+        "priority_refs": (),
+    },
+    # Isan — mekong-loei
+    {
+        "id": "central_mekong",
+        "source_id": "mekong-loei",
+        "region": "Isan",
+        "bbox": (17.75, 101.40, 18.25, 102.85),
+        "query_body": (
+            'way["waterway"="river"]({bbox});'
+        ),
+        "defaults": {
+            "river": "Mekong River",
+            "khlong": "Mekong Tributary Channel",
+            "road": "Mekong Riverside Road",
+        },
+        "priority_refs": (),
+    },
+    {
+        "id": "isan_loei_roads",
+        "source_id": "mekong-loei",
+        "region": "Isan",
+        "bbox": (17.45, 101.40, 18.10, 102.20),
+        "query_body": (
+            'way["highway"~"^(trunk|primary|secondary)$"]({bbox});'
+        ),
+        "defaults": {
+            "road": "Loei Highway",
+            "river": "Loei River",
+            "khlong": "Loei Canal",
+        },
+        "priority_refs": ("201", "211", "203"),
+    },
+    # Isan — khon-kaen
+    {
+        "id": "isan_khon_kaen",
+        "source_id": "khon-kaen",
+        "region": "Isan",
+        "bbox": (16.15, 102.45, 16.75, 103.15),
+        "query_body": (
+            'way["waterway"~"^(river|canal)$"]({bbox});'
+            'way["highway"~"^(trunk|primary|secondary)$"]({bbox});'
+        ),
+        "defaults": {
+            "river": "Chi River",
+            "khlong": "Khon Kaen Canal",
+            "road": "Khon Kaen Highway",
+        },
+        "priority_refs": ("2", "12", "208"),
+    },
+    # Isan — ubon
+    {
+        "id": "isan_ubon",
+        "source_id": "ubon",
+        "region": "Isan",
+        "bbox": (15.05, 104.55, 15.55, 105.55),
+        "query_body": (
+            'way["waterway"~"^(river|canal)$"]({bbox});'
+            'way["highway"~"^(trunk|primary|secondary)$"]({bbox});'
+        ),
+        "defaults": {
+            "river": "Mun River",
+            "khlong": "Ubon Canal",
+            "road": "Ubon Ratchathani Highway",
+        },
+        "priority_refs": ("24", "226", "217"),
+    },
+    # Central — bangkok
     {
         "id": "central_chao_phraya",
+        "source_id": "bangkok",
         "region": "Central",
         "bbox": (13.55, 100.45, 14.35, 100.68),
         "query_body": (
             'way["waterway"~"^(river|canal)$"]({bbox});'
         ),
+        "max_centroid_lat": 14.08,
         "defaults": {
             "river": "Chao Phraya River",
             "khlong": "Bang Krachao Khlong",
             "road": "Chao Phraya Road",
-            "coastline": "Chao Phraya Bank",
         },
         "priority_refs": (),
     },
+    # Central — samut-sakhon
     {
         "id": "central_amphawa_khlongs",
+        "source_id": "samut-sakhon",
         "region": "Central",
         "bbox": (13.38, 99.90, 13.76, 100.45),
         "query_body": (
@@ -144,105 +256,126 @@ CORRIDORS: list[dict[str, Any]] = [
             "river": "Mae Klong River",
             "khlong": "Amphawa Khlong",
             "road": "Amphawa Road",
-            "coastline": "Mae Klong Bank",
         },
         "priority_refs": (),
     },
     {
-        "id": "central_mekong",
+        "id": "central_samut_sakhon",
+        "source_id": "samut-sakhon",
         "region": "Central",
-        "bbox": (17.75, 101.40, 18.25, 102.85),
+        "bbox": (13.45, 100.05, 13.75, 100.42),
         "query_body": (
-            'way["waterway"="river"]({bbox});'
-        ),
-        "defaults": {
-            "river": "Mekong River",
-            "khlong": "Mekong Tributary Channel",
-            "road": "Mekong Riverside Road",
-            "coastline": "Mekong Riverbank",
-        },
-        "priority_refs": (),
-    },
-    # South
-    {
-        "id": "south_songkhla",
-        "region": "South",
-        "bbox": (7.05, 100.30, 7.55, 100.65),
-        "query_body": (
-            'way["natural"="coastline"]({bbox});'
             'way["waterway"~"^(river|canal)$"]({bbox});'
+            'way["highway"~"^(trunk|primary|secondary|tertiary)$"]({bbox});'
         ),
         "defaults": {
-            "coastline": "Songkhla Lake Coastline",
-            "river": "Songkhla Channel",
-            "khlong": "Songkhla Khlong",
-            "road": "Songkhla Coastal Road",
+            "river": "Tha Chin River",
+            "khlong": "Samut Sakhon Khlong",
+            "road": "Samut Sakhon Road",
         },
-        "priority_refs": (),
+        "priority_refs": ("35", "3091", "3097"),
     },
+    # Central — ayutthaya
     {
-        "id": "south_krabi_phangnga",
-        "region": "South",
-        "bbox": (7.95, 98.40, 8.40, 99.00),
+        "id": "central_ayutthaya",
+        "source_id": "ayutthaya",
+        "region": "Central",
+        "bbox": (14.18, 100.38, 14.55, 100.78),
         "query_body": (
-            'way["natural"="coastline"]({bbox});'
-            'way["waterway"="river"]({bbox});'
+            'way["waterway"~"^(river|canal)$"]({bbox});'
+            'way["highway"~"^(trunk|primary|secondary)$"]({bbox});'
         ),
         "defaults": {
-            "coastline": "Krabi and Phang Nga Bay Coastline",
-            "river": "Krabi Mangrove Channel",
-            "khlong": "Krabi Mangrove Khlong",
-            "road": "Krabi Coastal Road",
+            "river": "Pa Sak River",
+            "khlong": "Ayutthaya Khlong",
+            "road": "Ayutthaya Highway",
         },
-        "priority_refs": (),
+        "priority_refs": ("32", "309", "347"),
     },
+    # South — phuket
     {
-        "id": "south_trang_coast",
+        "id": "south_phuket_ways",
+        "source_id": "phuket",
         "region": "South",
-        "bbox": (7.25, 99.22, 7.62, 99.62),
+        "bbox": (7.76, 98.26, 8.18, 98.43),
         "query_body": (
-            'way["natural"="coastline"]({bbox});'
-            'way["waterway"="river"]({bbox});'
+            'way["highway"~"^(primary|secondary|tertiary)$"]({bbox});'
+            'way["waterway"~"^(river|canal|stream)$"]({bbox});'
         ),
         "defaults": {
-            "coastline": "Trang Andaman Coastline",
-            "river": "Trang Mangrove River",
-            "khlong": "Trang Mangrove Khlong",
-            "road": "Trang Coastal Road",
-        },
-        "priority_refs": (),
-    },
-    {
-        "id": "south_phuket",
-        "region": "South",
-        "bbox": (7.75, 98.26, 8.18, 98.42),
-        "query_body": (
-            'way["natural"="coastline"]({bbox});'
-            'way["highway"~"^(primary|secondary)$"]({bbox});'
-        ),
-        "defaults": {
-            "coastline": "Phuket Headland Coastline",
-            "road": "Phuket Coastal Road",
-            "river": "Phuket Stream",
+            "road": "Phuket Road",
+            "river": "Phuket River",
             "khlong": "Phuket Canal",
         },
         "priority_refs": ("402", "4020", "4024", "4025", "4027", "4028", "4030"),
     },
+    # South — hat-yai-songkhla
     {
-        "id": "south_surat_nakhon",
+        "id": "south_hatyai_songkhla",
+        "source_id": "hat-yai-songkhla",
         "region": "South",
-        "bbox": (8.38, 99.25, 9.25, 100.20),
+        "bbox": (6.85, 100.28, 7.30, 100.68),
         "query_body": (
-            'way["natural"="coastline"]({bbox});'
-            'way["waterway"="river"]["name"]({bbox});'
+            'way["waterway"~"^(river|canal)$"]({bbox});'
+            'way["highway"~"^(trunk|primary|secondary|tertiary)$"]({bbox});'
         ),
         "defaults": {
-            "coastline": "Nakhon Si Thammarat Coastline",
+            "river": "U-Taphao Canal",
+            "khlong": "U-Taphao Canal",
+            "road": "Hat Yai Road",
+        },
+        "priority_refs": ("4", "43", "407", "408", "414"),
+    },
+    # South — nakhon-si-thammarat
+    {
+        "id": "south_nakhon_ways",
+        "source_id": "nakhon-si-thammarat",
+        "region": "South",
+        "bbox": (8.20, 99.65, 8.75, 100.20),
+        "query_body": (
+            'way["waterway"~"^(river|canal)$"]({bbox});'
+            'way["highway"~"^(trunk|primary|secondary|tertiary)$"]({bbox});'
+        ),
+        "defaults": {
+            "river": "Pak Phanang River",
+            "khlong": "Nakhon Si Thammarat Khlong",
+            "road": "Nakhon Si Thammarat Road",
+        },
+        "priority_refs": ("401", "403", "408", "4013"),
+    },
+    # South — surat-thani
+    {
+        "id": "south_surat_ways",
+        "source_id": "surat-thani",
+        "region": "South",
+        "bbox": (8.80, 98.75, 9.30, 99.55),
+        "query_body": (
+            'way["waterway"~"^(river|canal)$"]({bbox});'
+            'way["highway"~"^(trunk|primary|secondary)$"]({bbox});'
+        ),
+        "defaults": {
             "river": "Tapi River",
             "khlong": "Surat Thani Khlong",
-            "road": "Gulf Coastal Road",
+            "road": "Surat Thani Highway",
         },
-        "priority_refs": (),
+        "priority_refs": ("41", "401", "417", "420"),
+    },
+    # South — krabi-trang
+    {
+        "id": "south_krabi_trang_ways",
+        "source_id": "krabi-trang",
+        "region": "South",
+        "bbox": (7.30, 98.80, 8.25, 99.75),
+        "query_body": (
+            'way["waterway"~"^(river|canal)$"]({bbox});'
+            'way["highway"~"^(trunk|primary|secondary)$"]({bbox});'
+        ),
+        "defaults": {
+            "river": "Trang River",
+            "khlong": "Krabi Khlong",
+            "road": "Andaman Highway 4",
+        },
+        "priority_refs": ("4", "403", "404", "419"),
     },
 ]
 
@@ -385,9 +518,9 @@ def contains_khlong_keyword(text: str) -> bool:
 
 
 def classify_feature_type(tags: dict[str, Any]) -> str | None:
-    """Map OSM tags into one of road, river, khlong, coastline."""
+    """Map OSM tags into one of road, river, khlong (strictly excluding coastlines)."""
     if tags.get("natural") == "coastline":
-        return "coastline"
+        return None
     waterway = tags.get("waterway", "")
     name_blob = " ".join(
         filter(None, [tags.get("name:en"), tags.get("name"), tags.get("alt_name")])
@@ -471,6 +604,22 @@ def fallback_feature_name(
         if 13.66 <= lat <= 13.71 and 100.53 <= lng <= 100.60:
             return "Bang Krachao Khlong"
         return f"{infer_province(cid, lat, lng)} Khlong"
+    if cid == "south_krabi_trang_ways":
+        if feature_type == "river":
+            return "Krabi River" if lng < 99.18 else "Trang River"
+        if feature_type == "khlong":
+            return "Krabi Khlong" if lng < 99.18 else "Trang Khlong"
+    if cid == "central_samut_sakhon" and feature_type == "khlong":
+        if lng < 100.28:
+            return "Samut Sakhon Khlong"
+        return "Krathum Baen Khlong"
+    if cid == "south_hatyai_songkhla":
+        if feature_type == "khlong" and lat >= 7.12:
+            return "Songkhla Khlong"
+        if feature_type == "road" and lat >= 7.12:
+            return "Songkhla Road"
+    if cid == "isan_ubon" and feature_type == "river":
+        return "Mun River"
     return corridor["defaults"].get(feature_type, "Thai Movement Corridor")
 
 
@@ -479,20 +628,25 @@ def normalize_corridor_name(corridor_id: str, feature_type: str, name: str) -> s
     if corridor_id == "central_mekong" and feature_type == "river":
         if name.strip().lower() == "mekong":
             return "Mekong River"
+    if corridor_id == "isan_ubon" and feature_type == "river":
+        if name.strip().lower() == "mekong":
+            return "Mekong River"
     return name
 
 
 def is_lao_side_river(corridor_id: str, tags: dict[str, Any], name: str) -> bool:
-    """Exclude clearly Lao-side rivers falling inside the central_mekong bbox."""
-    if corridor_id != "central_mekong":
+    """Exclude clearly Lao-side features falling inside border bboxes."""
+    if corridor_id not in ("central_mekong", "isan_loei_roads", "isan_ubon"):
         return False
     blob = " ".join(
         filter(None, [name, clean_text(tags.get("name")), clean_text(tags.get("name:en"))])
     )
     if LAO_SCRIPT_RE.search(blob):
         return True
-    low = blob.lower()
-    return any(tok in low for tok in LAO_RIVER_EXCLUSIONS)
+    if corridor_id in ("central_mekong", "isan_ubon"):
+        low = blob.lower()
+        return any(tok in low for tok in LAO_RIVER_EXCLUSIONS)
+    return False
 
 
 def junction_cos_angle(
@@ -525,10 +679,18 @@ def infer_province(corridor_id: str, lat: float, lng: float) -> str:
     """Infer Thai province from corridor and centroid coordinates."""
     if corridor_id == "north_r1095":
         return "Mae Hong Son" if lng < 98.62 else "Chiang Mai"
-    if corridor_id == "north_nan_roads":
+    if corridor_id in ("north_nan_roads", "north_nan_river"):
         return "Nan"
     if corridor_id == "north_inthanon":
         return "Chiang Mai"
+    if corridor_id == "central_mekong":
+        return "Loei" if lng < 102.18 else "Nong Khai"
+    if corridor_id == "isan_loei_roads":
+        return "Loei" if lng < 102.05 else "Nong Bua Lamphu"
+    if corridor_id == "isan_khon_kaen":
+        return "Khon Kaen" if lng < 103.0 else "Maha Sarakham"
+    if corridor_id == "isan_ubon":
+        return "Ubon Ratchathani"
     if corridor_id == "central_chao_phraya":
         if lat >= 14.15:
             return "Ayutthaya"
@@ -545,18 +707,24 @@ def infer_province(corridor_id: str, lat: float, lng: float) -> str:
         if lng < 100.32:
             return "Samut Sakhon"
         return "Bangkok"
-    if corridor_id == "central_mekong":
-        return "Loei" if lng < 102.18 else "Nong Khai"
-    if corridor_id == "south_songkhla":
-        return "Songkhla"
-    if corridor_id == "south_krabi_phangnga":
-        return "Phang Nga" if lng < 98.68 else "Krabi"
-    if corridor_id == "south_trang_coast":
-        return "Trang"
-    if corridor_id == "south_phuket":
+    if corridor_id == "central_samut_sakhon":
+        if lng < 100.08:
+            return "Samut Songkhram"
+        if lng < 100.34:
+            return "Samut Sakhon"
+        return "Bangkok"
+    if corridor_id == "central_ayutthaya":
+        return "Phra Nakhon Si Ayutthaya"
+    if corridor_id == "south_phuket_ways":
         return "Phuket"
-    if corridor_id == "south_surat_nakhon":
-        return "Surat Thani" if lat >= 8.75 else "Nakhon Si Thammarat"
+    if corridor_id == "south_hatyai_songkhla":
+        return "Songkhla"
+    if corridor_id == "south_nakhon_ways":
+        return "Nakhon Si Thammarat"
+    if corridor_id == "south_surat_ways":
+        return "Surat Thani"
+    if corridor_id == "south_krabi_trang_ways":
+        return "Krabi" if lng < 99.18 else "Trang"
     return "Thailand"
 
 
@@ -774,7 +942,9 @@ def split_long_polyline(coords: list[list[float]]) -> list[list[list[float]]]:
 def process_corridor(corridor: dict[str, Any], raw_data: dict[str, Any]) -> list[dict[str, Any]]:
     """Convert raw Overpass JSON for one corridor into filtered stitched polylines."""
     corridor_id = corridor["id"]
+    source_id = corridor["source_id"]
     region = corridor["region"]
+    max_centroid_lat = corridor.get("max_centroid_lat")
     priority_refs = set(corridor.get("priority_refs", ()))
 
     groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -786,8 +956,10 @@ def process_corridor(corridor: dict[str, Any], raw_data: dict[str, Any]) -> list
         if not geom or len(geom) < 2:
             continue
         tags = el.get("tags", {}) or {}
+        if tags.get("natural") == "coastline":
+            continue
         feature_type = classify_feature_type(tags)
-        if feature_type is None:
+        if feature_type is None or feature_type not in VALID_FEATURE_TYPES:
             continue
         raw_name = resolve_feature_name(tags, feature_type, corridor)
         raw_name = normalize_corridor_name(corridor_id, feature_type, raw_name)
@@ -830,6 +1002,10 @@ def process_corridor(corridor: dict[str, Any], raw_data: dict[str, Any]) -> list
                 # Double-check all coordinates strictly inside Thailand bounds.
                 if not all(in_thailand_bounds(pt[0], pt[1]) for pt in chunk):
                     continue
+                if max_centroid_lat is not None:
+                    centroid_lat = sum(pt[0] for pt in chunk) / len(chunk)
+                    if centroid_lat > max_centroid_lat:
+                        continue
                 length_km = polyline_length_km(chunk)
                 if length_km < MIN_LENGTH_KM:
                     continue
@@ -840,6 +1016,7 @@ def process_corridor(corridor: dict[str, Any], raw_data: dict[str, Any]) -> list
                     {
                         "osm_id": chain["primary_osm_id"],
                         "corridor": corridor_id,
+                        "source_id": source_id,
                         "feature_name": chain["feature_name"],
                         "feature_type": chain["feature_type"],
                         "province": province,
@@ -886,25 +1063,30 @@ def main() -> int:
 
     all_polylines: list[dict[str, Any]] = []
     by_region: Counter[str] = Counter()
+    by_source: Counter[str] = Counter()
     by_corridor: Counter[str] = Counter()
     by_type: Counter[str] = Counter()
     did_live_fetch = [False]
 
-    print(f"Extracting {len(CORRIDORS)} Thai corridors from OSM Overpass...", flush=True)
+    print(f"Extracting {len(CORRIDORS)} Thai corridors across {len(SOURCE_IDS_ORDER)} hubs...", flush=True)
     for corridor in CORRIDORS:
         raw_data = load_or_fetch_corridor(corridor, args.refresh, did_live_fetch)
         corridor_polylines = process_corridor(corridor, raw_data)
         all_polylines.extend(corridor_polylines)
         by_region[corridor["region"]] += len(corridor_polylines)
+        by_source[corridor["source_id"]] += len(corridor_polylines)
         by_corridor[corridor["id"]] += len(corridor_polylines)
         for pl in corridor_polylines:
             by_type[pl["feature_type"]] += 1
         print(
-            f"  [stitched] {corridor['id']}: {len(corridor_polylines)} polylines",
+            f"  [stitched] {corridor['id']} ({corridor['region']}/{corridor['source_id']}): "
+            f"{len(corridor_polylines)} polylines",
             flush=True,
         )
 
     # Final integrity assertions.
+    coastline_count = sum(1 for p in all_polylines if p["feature_type"] == "coastline")
+    invalid_types = [p["feature_type"] for p in all_polylines if p["feature_type"] not in VALID_FEATURE_TYPES]
     unnamed_count = sum(
         1 for p in all_polylines if not p["feature_name"] or p["feature_name"].strip().lower() == "unnamed"
     )
@@ -913,6 +1095,8 @@ def main() -> int:
         for p in all_polylines
         if not all(in_thailand_bounds(pt[0], pt[1]) for pt in p["coords"])
     )
+    assert coastline_count == 0, f"Found {coastline_count} coastline polylines — forbidden!"
+    assert not invalid_types, f"Found invalid feature types: {set(invalid_types)}"
     assert unnamed_count == 0, f"Found {unnamed_count} unnamed polylines"
     assert oob_count == 0, f"Found {oob_count} polylines with out-of-bounds coords"
 
@@ -921,11 +1105,8 @@ def main() -> int:
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "source": "OpenStreetMap Overpass API",
             "total_polylines": len(all_polylines),
-            "by_region": {
-                "North": by_region.get("North", 0),
-                "Central": by_region.get("Central", 0),
-                "South": by_region.get("South", 0),
-            },
+            "by_region": {r: by_region.get(r, 0) for r in REGIONS_ORDER},
+            "by_source": {s: by_source.get(s, 0) for s in SOURCE_IDS_ORDER},
             "by_corridor": {c["id"]: by_corridor.get(c["id"], 0) for c in CORRIDORS},
             "by_feature_type": dict(sorted(by_type.items())),
         },
@@ -941,6 +1122,10 @@ def main() -> int:
     print(f"Total polylines: {len(all_polylines)}", flush=True)
     print(f"By region: {output['meta']['by_region']}", flush=True)
     print(f"By feature_type: {output['meta']['by_feature_type']}", flush=True)
+    print("By source_id (13 hubs):", flush=True)
+    for sid, cnt in output["meta"]["by_source"].items():
+        curved_cnt = sum(1 for p in all_polylines if p["source_id"] == sid and p["sinuosity"] >= 1.15)
+        print(f"  - {sid}: {cnt} total ({curved_cnt} with sin >= 1.15)", flush=True)
     print("By corridor:", flush=True)
     for cid, cnt in output["meta"]["by_corridor"].items():
         print(f"  - {cid}: {cnt}", flush=True)
@@ -950,14 +1135,30 @@ def main() -> int:
     curved.sort(key=lambda p: (p["sinuosity"] * math.log1p(p["length_km"])), reverse=True)
     for p in curved[:15]:
         print(
-            f"  - {p['id']} | osm:{p['osm_id']} | {p['region']} | {p['feature_type']} | "
+            f"  - {p['id']} | osm:{p['osm_id']} | {p['region']}/{p['source_id']} | {p['feature_type']} | "
             f"{p['feature_name']} | len={p['length_km']:.2f}km | sin={p['sinuosity']:.2f} | "
             f"pts={len(p['coords'])}",
             flush=True,
         )
 
     print("\nLandmark checks:", flush=True)
-    landmark_terms = ("1095", "chao phraya", "bang krachao", "songkhla", "krabi", "trang", "phuket", "mekong")
+    landmark_terms = (
+        "1095",
+        "nan river",
+        "mekong",
+        "chi river",
+        "mun river",
+        "chao phraya",
+        "bang krachao",
+        "tha chin",
+        "pa sak",
+        "phuket",
+        "u-taphao",
+        "pak phanang",
+        "tapi",
+        "trang",
+        "krabi",
+    )
     for term in landmark_terms:
         matches = [p for p in all_polylines if term in p["feature_name"].lower() or term in p["corridor"].lower()]
         sample = matches[0] if matches else None

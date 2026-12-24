@@ -83,16 +83,18 @@ export const GlyphAtlas: React.FC<GlyphAtlasProps> = ({
               className="inline-flex rounded-full border p-0.5"
               style={{ borderColor: hexToRgba(routeColor, 0.22) }}
             >
-              {(['All', 'North', 'Central', 'South'] as const).map((r) => {
+              {(['All', 'North', 'Isan', 'Central', 'South'] as const).map((r) => {
                 const active = regionFilter === r;
                 const label =
                   r === 'All'
                     ? t.atlas.allRegions
                     : r === 'North'
                       ? t.atlas.north
-                      : r === 'Central'
-                        ? t.atlas.central
-                        : t.atlas.south;
+                      : r === 'Isan'
+                        ? t.atlas.isan
+                        : r === 'Central'
+                          ? t.atlas.central
+                          : t.atlas.south;
                 return (
                   <button
                     key={r}
@@ -248,31 +250,34 @@ export const GlyphAtlas: React.FC<GlyphAtlasProps> = ({
 
                   {/* Variant dots + Metadata */}
                   <div className="space-y-2.5 border-t pt-3" style={{ borderColor: hexToRgba(fg, 0.1) }}>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1">
-                        {entry.variants.map((v, vi) => {
-                          const active = vi === preferredIdx;
-                          return (
-                            <button
-                              key={v.id}
-                              type="button"
-                              onClick={() =>
-                                setCardVariantIdx((prev) => ({ ...prev, [entry.char]: vi }))
-                              }
-                              className="cursor-pointer rounded px-1.5 py-0.5 font-mono text-[8.5px] transition"
-                              style={{
-                                backgroundColor: active ? routeColor : hexToRgba(fg, 0.08),
-                                color: active ? '#111613' : fg,
-                                opacity: active ? 1 : 0.65,
-                              }}
-                              title={`${v.feature_name} (${v.region})`}
-                            >
-                              {vi}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <span className="font-mono text-[9.5px] font-medium" style={{ color: routeColor }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <select
+                        value={preferredIdx}
+                        onChange={(e) =>
+                          setCardVariantIdx((prev) => ({
+                            ...prev,
+                            [entry.char]: Number(e.target.value),
+                          }))
+                        }
+                        aria-label={`Select hub variant for ${entry.name_en}`}
+                        className="max-w-[78%] cursor-pointer truncate rounded-md border px-1.5 py-0.5 font-mono text-[8.5px] outline-none"
+                        style={{
+                          borderColor: hexToRgba(fg, 0.16),
+                          backgroundColor: hexToRgba(fg, 0.06),
+                          color: fg,
+                        }}
+                      >
+                        {entry.variants.map((v, vi) => (
+                          <option
+                            key={v.id}
+                            value={vi}
+                            style={{ backgroundColor: '#121815', color: '#F4F5F0' }}
+                          >
+                            {`${v.region[0]} · ${v.source_id ? v.source_id.replace(/-/g, ' ') : v.province} (${Math.round(v.match_score)}%)`}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="shrink-0 font-mono text-[9.5px] font-medium" style={{ color: routeColor }}>
                         {variant.match_score > 0 ? `${Math.round(variant.match_score)}%` : '—'}
                       </span>
                     </div>

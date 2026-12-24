@@ -1,11 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Download, Lock, RotateCcw, Satellite, Shuffle } from 'lucide-react';
+import { ChevronDown, Download, Lock, MapPin, RotateCcw, Satellite, Shuffle } from 'lucide-react';
 import {
   PRESET_CATEGORIES,
   type PresetCategory,
   type PresetItem,
 } from '../data/presets';
-import type { LayerMode, RegionFilter } from '../engine/thaiLayout';
+import {
+  getSourceLabel,
+  REGION_BADGE_MAP,
+  REGION_OPTIONS_META,
+  SOURCE_HUBS,
+  type DataSourceFilter,
+  type WayTypeFilter,
+} from '../data/sources';
+import type { LayerMode } from '../engine/thaiLayout';
 import type { ExportFormat } from '../engine/exportEngine';
 import {
   isLightHex,
@@ -33,8 +41,10 @@ interface ControlDockProps {
   onTurbulenceChange: (v: number) => void;
   currentOn: boolean;
   onToggleCurrent: () => void;
-  regionFilter: RegionFilter;
-  onRegionChange: (r: RegionFilter) => void;
+  sourceFilter: DataSourceFilter;
+  wayTypeFilter: WayTypeFilter;
+  onSourceChange: (s: DataSourceFilter) => void;
+  onWayTypeChange: (w: WayTypeFilter) => void;
   routeColor: string;
   terrainColor: string;
   titleColor: string | null;
@@ -56,16 +66,6 @@ interface ControlDockProps {
   t: UIStrings;
 }
 
-const REGION_OPTIONS: {
-  value: RegionFilter;
-  key: 'allShort' | 'northShort' | 'centralShort' | 'southShort';
-}[] = [
-  { value: 'All', key: 'allShort' },
-  { value: 'North', key: 'northShort' },
-  { value: 'Central', key: 'centralShort' },
-  { value: 'South', key: 'southShort' },
-];
-
 const LAYER_ORDER: LayerMode[] = ['interlaced', 'overlay', 'stacked', 'thai'];
 
 function sliderBackground(value: number, min: number, max: number): string {
@@ -73,7 +73,7 @@ function sliderBackground(value: number, min: number, max: number): string {
   return `linear-gradient(to right, #1A1C19 0%, #1A1C19 ${pct}%, #D8DBD5 ${pct}%, #D8DBD5 100%)`;
 }
 
-type PopoverKind = 'preset' | 'route' | 'terrain' | 'title' | 'titleType' | null;
+type PopoverKind = 'preset' | 'source' | 'route' | 'terrain' | 'title' | 'titleType' | null;
 
 export const ControlDock: React.FC<ControlDockProps> = ({
   thaiText,
@@ -91,8 +91,10 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   onTurbulenceChange,
   currentOn,
   onToggleCurrent,
-  regionFilter,
-  onRegionChange,
+  sourceFilter,
+  wayTypeFilter,
+  onSourceChange,
+  onWayTypeChange,
   routeColor,
   terrainColor,
   titleColor,
@@ -116,6 +118,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   const [openPopover, setOpenPopover] = useState<PopoverKind>(null);
   const [popoverAnchor, setPopoverAnchor] = useState<{ left: number; bottom: number } | null>(null);
   const [activeCategory, setActiveCategory] = useState<PresetCategory>('cities');
+  const [sourceTab, setSourceTab] = useState<'regions' | 'hubs'>('hubs');
   const dockRef = useRef<HTMLDivElement>(null);
 
   const effectiveTitleColor = titleColor ?? (isLightHex(terrainColor) ? '#141816' : '#F4F5F0');
@@ -281,25 +284,22 @@ export const ControlDock: React.FC<ControlDockProps> = ({
 
           <div className="flex flex-col gap-0.5">
             <span className="font-mono text-[7.5px] font-medium uppercase tracking-[0.1em] text-black/45">
-              {t.dock.region}
+              {t.dock.source}
             </span>
-            <div className="flex items-center rounded-lg bg-[#F1F3EE] p-0.5">
-              {REGION_OPTIONS.map((opt) => {
-                const active = regionFilter === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onRegionChange(opt.value)}
-                    className={`cursor-pointer rounded-md px-1.5 py-0.5 font-mono text-[8.5px] font-semibold transition ${
-                      active ? 'bg-[#1A1C19] text-white shadow-sm' : 'text-black/55 hover:text-black'
-                    }`}
-                  >
-                    {t.dock[opt.key]}
-                  </button>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              onClick={(e) => togglePopover('source', e)}
+              className={`inline-flex h-7 max-w-[116px] cursor-pointer items-center gap-1 rounded-lg border px-2 font-mono text-[9px] font-semibold transition ${
+                openPopover === 'source' || sourceFilter !== 'All' || wayTypeFilter !== 'all'
+                  ? 'border-[#1A1C19] bg-[#1A1C19] text-white'
+                  : 'border-black/12 bg-[#F4F5F2] text-[#1A1C19] hover:bg-[#E8EAE5]'
+              }`}
+              aria-label={t.dock.source}
+            >
+              <MapPin className="h-3 w-3 shrink-0 opacity-80" />
+              <span className="truncate">{getSourceLabel(sourceFilter, true)}</span>
+              <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+            </button>
           </div>
         </div>
 
@@ -504,6 +504,148 @@ export const ControlDock: React.FC<ControlDockProps> = ({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Geographic Data Source Popover (4 Regions + 13 Province/City Hubs + Way Type Filter) */}
+      {openPopover === 'source' && popoverAnchor && (
+        <div
+          className="pai-modal-in pointer-events-auto fixed z-50 w-[min(416px,calc(100vw-24px))] rounded-2xl border border-black/10 bg-white p-2.5 text-[#1A1C19] shadow-2xl"
+          style={{
+            left: `${Math.max(12, Math.min(window.innerWidth - 428, popoverAnchor.left - 208))}px`,
+            bottom: `${popoverAnchor.bottom}px`,
+          }}
+        >
+          {/* Tabs: Regions vs Provinces & Cities */}
+          <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-[#F1F3EE] p-1">
+            <button
+              type="button"
+              onClick={() => setSourceTab('regions')}
+              className={`cursor-pointer rounded-lg px-2 py-1 font-mono text-[9.5px] font-semibold transition ${
+                sourceTab === 'regions' ? 'bg-[#1A1C19] text-white shadow-sm' : 'text-black/60 hover:text-black'
+              }`}
+            >
+              {t.dock.regionsTab} <span className="opacity-60">5</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceTab('hubs')}
+              className={`cursor-pointer rounded-lg px-2 py-1 font-mono text-[9.5px] font-semibold transition ${
+                sourceTab === 'hubs' ? 'bg-[#1A1C19] text-white shadow-sm' : 'text-black/60 hover:text-black'
+              }`}
+            >
+              {t.dock.provincesTab} <span className="opacity-60">{SOURCE_HUBS.length}</span>
+            </button>
+          </div>
+
+          {/* Way Type Filter: All Ways / Roads / Rivers & Khlongs */}
+          <div className="mb-2 flex items-center gap-1 rounded-lg bg-[#F6F7F4] p-1">
+            {(
+              [
+                { id: 'all', label: t.dock.allWays },
+                { id: 'road', label: t.dock.roadsOnly },
+                { id: 'water', label: t.dock.waterOnly },
+              ] as const
+            ).map((wt) => {
+              const active = wayTypeFilter === wt.id;
+              return (
+                <button
+                  key={wt.id}
+                  type="button"
+                  onClick={() => onWayTypeChange(wt.id)}
+                  className={`flex-1 cursor-pointer rounded-md px-2 py-1 font-mono text-[8.5px] font-semibold transition ${
+                    active ? 'bg-[#1A1C19] text-white' : 'text-black/55 hover:text-black'
+                  }`}
+                >
+                  {wt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {sourceTab === 'regions' ? (
+            <div className="grid grid-cols-1 gap-1">
+              {REGION_OPTIONS_META.map((opt) => {
+                const active = sourceFilter === opt.filter;
+                return (
+                  <button
+                    key={opt.filter}
+                    type="button"
+                    onClick={() => {
+                      onSourceChange(opt.filter);
+                      setOpenPopover(null);
+                      setPopoverAnchor(null);
+                    }}
+                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${
+                      active
+                        ? 'border-[#1A1C19] bg-[#1A1C19] text-white'
+                        : 'border-black/8 bg-[#F8F9F6] text-[#1A1C19] hover:border-black/25 hover:bg-[#EFF2EC]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold leading-tight">{opt.label}</p>
+                      <p
+                        className={`mt-0.5 text-[10px] leading-snug ${
+                          active ? 'text-white/75' : 'text-black/55'
+                        }`}
+                      >
+                        {opt.description}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[8px] font-bold ${
+                        active ? 'bg-white/15 text-white' : 'bg-black/8 text-black/55'
+                      }`}
+                    >
+                      {opt.badge}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid max-h-[268px] grid-cols-2 gap-1 overflow-y-auto pr-0.5">
+              {SOURCE_HUBS.map((hub) => {
+                const active = sourceFilter === hub.id;
+                return (
+                  <button
+                    key={hub.id}
+                    type="button"
+                    onClick={() => {
+                      onSourceChange(hub.id);
+                      setOpenPopover(null);
+                      setPopoverAnchor(null);
+                    }}
+                    className={`flex cursor-pointer flex-col items-start rounded-xl border px-2.5 py-2 text-left transition ${
+                      active
+                        ? 'border-[#1A1C19] bg-[#1A1C19] text-white'
+                        : 'border-black/8 bg-[#F8F9F6] text-[#1A1C19] hover:border-black/25 hover:bg-[#EFF2EC]'
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="truncate text-[11px] font-semibold leading-tight">
+                        {hub.name}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded px-1 py-0.5 font-mono text-[7.5px] font-bold ${
+                          active ? 'bg-white/15 text-white' : 'bg-black/8 text-black/50'
+                        }`}
+                      >
+                        {REGION_BADGE_MAP[hub.region]}
+                      </span>
+                    </div>
+                    <span
+                      className={`mt-0.5 w-full truncate font-mono text-[8px] ${
+                        active ? 'text-white/75' : 'text-black/50'
+                      }`}
+                    >
+                      {hub.province}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

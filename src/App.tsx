@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import rawCatalog from './data/glyphs.json';
 import type { GlyphCatalog, GlyphEntry, PilotWord } from './types/glyph';
 import { PRESETS, type PresetItem } from './data/presets';
+import type { DataSourceFilter, WayTypeFilter } from './data/sources';
 import { DEFAULT_PALETTE, type ThaiPalette } from './data/palettes';
 import { I18N, type UILang } from './data/i18n';
-import type { LayerMode, PlacedGlyph, RegionFilter } from './engine/thaiLayout';
+import { filterVariantIndices, type LayerMode, type PlacedGlyph } from './engine/thaiLayout';
 import { exportCompositionPng } from './engine/exportEngine';
 import { NavBar } from './components/NavBar';
 import { TypeStudio } from './components/TypeStudio';
@@ -36,7 +37,8 @@ export function App() {
   const [flow, setFlow] = useState<number>(15);
   const [turbulence, setTurbulence] = useState<number>(0);
   const [currentOn, setCurrentOn] = useState<boolean>(false);
-  const [regionFilter, setRegionFilter] = useState<RegionFilter>('All');
+  const [sourceFilter, setSourceFilter] = useState<DataSourceFilter>('All');
+  const [wayTypeFilter, setWayTypeFilter] = useState<WayTypeFilter>('all');
   const [layerMode, setLayerMode] = useState<LayerMode>('interlaced');
   const [variantOverrides, setVariantOverrides] = useState<Record<string, number>>({});
   const [shuffleSeed, setShuffleSeed] = useState<number>(7);
@@ -61,7 +63,11 @@ export function App() {
   const handleSelectPreset = useCallback((word: PilotWord | PresetItem) => {
     setThaiText(word.thai);
     setEnglishText(word.english);
-    setRegionFilter(word.region === 'All' ? 'All' : word.region);
+    if ('defaultSource' in word && word.defaultSource) {
+      setSourceFilter(word.defaultSource);
+    } else {
+      setSourceFilter(word.region === 'All' ? 'All' : `region:${word.region}`);
+    }
     setVariantOverrides({});
     setSelectedGlyphKey(null);
   }, []);
@@ -71,22 +77,36 @@ export function App() {
     const chars = Array.from(thaiText);
     chars.forEach((ch, idx) => {
       const entry = catalog.glyphs[ch];
-      if (entry && entry.variants.length > 1) {
-        next[`${idx}-${ch}`] = Math.floor(Math.random() * entry.variants.length);
-      }
+      if (!entry || entry.variants.length <= 1) return;
+      const pool = filterVariantIndices(entry, sourceFilter, wayTypeFilter);
+      const pickPool = pool.length > 1 ? pool : entry.variants.map((_, i) => i);
+      next[`${idx}-${ch}`] = pickPool[Math.floor(Math.random() * pickPool.length)];
     });
     setVariantOverrides(next);
     setShuffleSeed((s) => s + 1);
-  }, [thaiText]);
+  }, [thaiText, sourceFilter, wayTypeFilter]);
 
-  const handleCycleGlyphVariant = useCallback((glyph: PlacedGlyph) => {
-    const total = glyph.entry.variants.length;
-    if (total <= 1) return;
-    setVariantOverrides((prev) => ({
-      ...prev,
-      [glyph.key]: (glyph.variantIndex + 1) % total,
-    }));
-  }, []);
+  const handleCycleGlyphVariant = useCallback(
+    (glyph: PlacedGlyph) => {
+      const total = glyph.entry.variants.length;
+      if (total <= 1) return;
+      const pool = filterVariantIndices(glyph.entry, sourceFilter, wayTypeFilter);
+      if (pool.length > 1) {
+        const pos = pool.indexOf(glyph.variantIndex);
+        const nextIdx = pool[(pos + 1) % pool.length];
+        setVariantOverrides((prev) => ({
+          ...prev,
+          [glyph.key]: nextIdx,
+        }));
+      } else {
+        setVariantOverrides((prev) => ({
+          ...prev,
+          [glyph.key]: (glyph.variantIndex + 1) % total,
+        }));
+      }
+    },
+    [sourceFilter, wayTypeFilter],
+  );
 
   const handleApplyPalette = useCallback((pal: ThaiPalette) => {
     setTerrainColor(pal.terrain);
@@ -110,7 +130,8 @@ export function App() {
           stroke,
           flow,
           turbulence,
-          regionFilter,
+          sourceFilter,
+          wayTypeFilter,
           variantOverrides,
           layerMode,
         });
@@ -131,7 +152,8 @@ export function App() {
       stroke,
       flow,
       turbulence,
-      regionFilter,
+      sourceFilter,
+      wayTypeFilter,
       variantOverrides,
       layerMode,
     ],
@@ -182,7 +204,8 @@ export function App() {
           flow={flow}
           turbulence={turbulence}
           currentOn={currentOn}
-          regionFilter={regionFilter}
+          sourceFilter={sourceFilter}
+          wayTypeFilter={wayTypeFilter}
           variantOverrides={variantOverrides}
           layerMode={layerMode}
           shuffleSeed={shuffleSeed}
@@ -209,9 +232,14 @@ export function App() {
               onTurbulenceChange={setTurbulence}
               currentOn={currentOn}
               onToggleCurrent={() => setCurrentOn((v) => !v)}
-              regionFilter={regionFilter}
-              onRegionChange={(r) => {
-                setRegionFilter(r);
+              sourceFilter={sourceFilter}
+              wayTypeFilter={wayTypeFilter}
+              onSourceChange={(s) => {
+                setSourceFilter(s);
+                setVariantOverrides({});
+              }}
+              onWayTypeChange={(w) => {
+                setWayTypeFilter(w);
                 setVariantOverrides({});
               }}
               routeColor={routeColor}

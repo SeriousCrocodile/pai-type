@@ -1,5 +1,5 @@
-export type ThaiRegion = 'North' | 'Central' | 'South';
-export type FeatureType = 'road' | 'river' | 'khlong' | 'coastline';
+export type ThaiRegion = 'North' | 'Isan' | 'Central' | 'South';
+export type FeatureType = 'road' | 'river' | 'khlong';
 export type GlyphCategory =
   | 'consonant'
   | 'leading_vowel'
@@ -9,6 +9,7 @@ export type GlyphCategory =
 
 export interface GlyphVariant {
   id: string;
+  source_id: string;
   feature_name: string;
   feature_type: FeatureType;
   province: string;
@@ -59,6 +60,7 @@ export interface GlyphCatalog {
       total_glyphs: number;
       total_variants: number;
       regions: Record<ThaiRegion, number>;
+      sources?: Record<string, number>;
     };
   };
   glyphs: Record<string, GlyphEntry>;

@@ -928,10 +928,30 @@ def build_candidate_bank(polylines: list[dict[str, Any]]) -> tuple[dict[str, Any
     t_chunks: list[np.ndarray] = []
     sinu_list: list[float] = []
     len_list: list[float] = []
-    region_code_list: list[int] = []  # 0=North, 1=Central, 2=South
-    region_map = {"North": 0, "Central": 1, "South": 2}
+    region_code_list: list[int] = []  # 0=North, 1=Isan, 2=Central, 3=South
+    source_code_list: list[int] = []
+    region_map = {"North": 0, "Isan": 1, "Central": 2, "South": 3}
+    source_ids_order = [
+        "chiang-mai-pai",
+        "nan",
+        "mekong-loei",
+        "khon-kaen",
+        "ubon",
+        "bangkok",
+        "samut-sakhon",
+        "ayutthaya",
+        "phuket",
+        "hat-yai-songkhla",
+        "nakhon-si-thammarat",
+        "surat-thani",
+        "krabi-trang",
+    ]
+    source_map = {sid: i for i, sid in enumerate(source_ids_order)}
 
     for p_idx, poly in enumerate(polylines):
+        ftype = str(poly.get("feature_type") or "road")
+        if ftype == "coastline":
+            continue
         raw_coords = np.asarray(poly["coords"], dtype=np.float64)
         if len(raw_coords) < 5:
             continue
@@ -941,10 +961,15 @@ def build_candidate_bank(polylines: list[dict[str, Any]]) -> tuple[dict[str, Any
         if total_m < 180.0:
             continue
 
+        sid = str(poly.get("source_id") or "bangkok")
+        if sid not in source_map:
+            continue
+
         poly_cache.append({
             "osm_id": int(poly["osm_id"]),
+            "source_id": sid,
             "feature_name": str(poly.get("feature_name") or "Unnamed Way"),
-            "feature_type": str(poly.get("feature_type") or "road"),
+            "feature_type": ftype,
             "province": str(poly.get("province") or "Thailand"),
             "region": str(poly.get("region") or "Central"),
             "geo": raw_coords,
@@ -953,7 +978,8 @@ def build_candidate_bank(polylines: list[dict[str, Any]]) -> tuple[dict[str, Any
             "total_m": total_m,
         })
         c_idx = len(poly_cache) - 1
-        r_code = region_map.get(poly_cache[c_idx]["region"], 1)
+        r_code = region_map.get(poly_cache[c_idx]["region"], 2)
+        s_code = source_map[sid]
 
         # Build windows across multiple physical scales so khlongs, hairpins & grand oxbows compete.
         windows: list[tuple[float, float]] = [(0.0, total_m)]
@@ -965,8 +991,8 @@ def build_candidate_bank(polylines: list[dict[str, Any]]) -> tuple[dict[str, Any
                 # Skip ultra-tiny windows on gigantic rivers if stride explosion would occur
                 continue
             n_fit = total_m / w_len
-            max_slides = 22 if r_code == 0 else 10  # Boost North mountain roads slightly (fewer polylines)
-            stride = max(w_len * 0.30, (total_m - w_len) / max(1, max_slides - 1))
+            max_slides = 18 if r_code == 0 else (10 if r_code == 1 else 6)
+            stride = max(w_len * 0.35, (total_m - w_len) / max(1, max_slides - 1))
             s = 0.0
             count = 0
             while s + w_len <= total_m + 1e-6 and count < max_slides:
@@ -1011,6 +1037,7 @@ def build_candidate_bank(polylines: list[dict[str, Any]]) -> tuple[dict[str, Any
             sinu_list.append(sinu)
             len_list.append(s1 - s0)
             region_code_list.append(r_code)
+            source_code_list.append(s_code)
             meta_records.append({
                 "poly_idx": c_idx,
                 "s0": s0,
@@ -1038,6 +1065,7 @@ def build_candidate_bank(polylines: list[dict[str, Any]]) -> tuple[dict[str, Any
     sinu_arr = np.asarray(sinu_list, dtype=np.float32)
     len_arr = np.asarray(len_list, dtype=np.float32)
     reg_arr = np.asarray(region_code_list, dtype=np.int8)
+    src_arr = np.asarray(source_code_list, dtype=np.int8)
 
     # Precompute center [lat, lng] roughly for spatial de-duplication
     centers_lat = np.empty(len(meta_records), dtype=np.float32)
@@ -1053,8 +1081,8 @@ def build_candidate_bank(polylines: list[dict[str, Any]]) -> tuple[dict[str, Any
     elapsed = time.time() - t0
     print(
         f"[bank] Built {len(meta_records):,} real OSM windows from {len(poly_cache):,} polylines "
-        f"(North={int((reg_arr==0).sum()):,}, Central={int((reg_arr==1).sum()):,}, "
-        f"South={int((reg_arr==2).sum()):,}) in {elapsed:.2f}s"
+        f"(North={int((reg_arr==0).sum()):,}, Isan={int((reg_arr==1).sum()):,}, "
+        f"Central={int((reg_arr==2).sum()):,}, South={int((reg_arr==3).sum()):,}) in {elapsed:.2f}s"
     )
     bank = {
         "P": P,
@@ -1063,6 +1091,8 @@ def build_candidate_bank(polylines: list[dict[str, Any]]) -> tuple[dict[str, Any
         "sinu": sinu_arr,
         "len_m": len_arr,
         "region": reg_arr,
+        "source": src_arr,
+        "source_ids": source_ids_order,
         "osm_id": osm_ids,
         "center_lat": centers_lat,
         "center_lng": centers_lng,
@@ -1204,15 +1234,15 @@ def score_glyph_against_bank(
         ref_rms = float(np.sqrt(np.mean(np.sum(skel_c * skel_c, axis=1))))
         ref_end_gap = float(np.hypot(skel_c[-1, 0] - skel_c[0, 0], skel_c[-1, 1] - skel_c[0, 1])) / max(ref_rms, 1e-6)
 
-        reg_arr = bank["region"]
+        src_arr = bank["source"]
         stage2_idxs: list[int] = []
-        for r_code in (0, 1, 2):
-            rmask = np.where(reg_arr == r_code)[0]
-            if len(rmask) == 0:
+        for s_code in range(len(bank["source_ids"])):
+            smask = np.where(src_arr == s_code)[0]
+            if len(smask) == 0:
                 continue
-            top_k = min(1800, len(rmask))
-            part = np.argpartition(-best_rank[rmask], top_k - 1)[:top_k]
-            stage2_idxs.extend(rmask[part].tolist())
+            top_k = min(650, len(smask))
+            part = np.argpartition(-best_rank[smask], top_k - 1)[:top_k]
+            stage2_idxs.extend(smask[part].tolist())
         # Initialize final scores low outside stage 2 so stage 2 winners always lead
         final_true = best_true * 0.65
         final_rank = best_rank * 0.65
@@ -1307,47 +1337,23 @@ def select_diverse_variants(
                 return False
         return True
 
-    # Step 1: pick the single best candidate from each region (North=0, Central=1, South=2)
-    # ordered by highest best score first so variant[0] is always the strongest/North-up winner!
-    region_best: list[tuple[float, int, int]] = []
-    for r_code in (0, 1, 2):
-        mask = np.where(reg_arr == r_code)[0]
+    # Step 1: pick the single best candidate from EACH of the 13 province/city hubs!
+    src_arr = bank["source"]
+    num_sources = len(bank["source_ids"])
+    for s_code in range(num_sources):
+        mask = np.where(src_arr == s_code)[0]
         if len(mask) == 0:
             continue
         order = mask[np.argsort(-adj_rank[mask])]
-        picked = int(order[0])
-        region_best.append((float(adj_rank[picked]), r_code, picked))
-
-    # Sort regions by best score descending
-    region_best.sort(key=lambda x: -x[0])
-
-    # Only enforce a region slot if its match score is reasonably close to the top overall
-    top_true = float(true_scores[region_best[0][2]])
-    min_regional_score = max(48.0, top_true - 14.0)
-
-    for _, r_code, _ in region_best:
-        if len(chosen_idxs) >= max_variants:
-            break
-        mask = np.where(reg_arr == r_code)[0]
-        order = mask[np.argsort(-adj_rank[mask])]
-        for cand_i in order[:120]:
-            idx = int(cand_i)
-            if float(true_scores[idx]) < min_regional_score:
-                break
-            if is_distinct(idx):
-                chosen_idxs.append(idx)
-                break
-
-    # Step 2: if fewer than max_variants filled (e.g. one region had much weaker match),
-    # fill remaining slots with best distinct candidates overall.
-    if len(chosen_idxs) < max_variants:
-        global_order = np.argsort(-adj_rank)
-        for cand_i in global_order[:500]:
-            if len(chosen_idxs) >= max_variants:
-                break
+        picked_for_hub = False
+        for cand_i in order[:80]:
             idx = int(cand_i)
             if is_distinct(idx):
                 chosen_idxs.append(idx)
+                picked_for_hub = True
+                break
+        if not picked_for_hub and len(order) > 0:
+            chosen_idxs.append(int(order[0]))
 
     # Sort final variants: strongest rank_score first (respecting North-up preference!)
     chosen_idxs.sort(key=lambda idx: -float(adj_rank[idx]))
@@ -1401,18 +1407,19 @@ def select_diverse_variants(
         global_osm_usage[oid] = global_osm_usage.get(oid, 0) + 1
 
         variants.append({
-            "id": f"U+{code_hex}-v{v_num}",
+            "id": f"U+{code_hex}-{pc['source_id']}",
+            "source_id": pc["source_id"],
             "feature_name": pc["feature_name"],
             "feature_type": pc["feature_type"],
             "province": pc["province"],
             "region": pc["region"],
             "osm_id": oid,
             "osm_url": f"https://www.openstreetmap.org/way/{oid}",
-            "lat": round(mid_lat, 6),
-            "lng": round(mid_lng, 6),
+            "lat": round(mid_lat, 5),
+            "lng": round(mid_lng, 5),
             "dms_lat": format_dms(mid_lat, True),
             "dms_lng": format_dms(mid_lng, False),
-            "bbox": [round(min_lat, 6), round(min_lng, 6), round(max_lat, 6), round(max_lng, 6)],
+            "bbox": [round(min_lat, 5), round(min_lng, 5), round(max_lat, 5), round(max_lng, 5)],
             "rotation_deg": rot_deg,
             "length_km": round(length_km, 3),
             "match_score": round(float(true_scores[idx]), 1),
@@ -1516,8 +1523,8 @@ def render_contact_sheet(catalog: dict[str, Any], out_path: pathlib.Path) -> Non
     )
     draw.text(
         (margin, margin + 38),
-        f"Strict 1:1 Web Mercator Isotropic Match (Zero Stretch, Zero Mirror)  |  "
-        f"{stats['total_variants']} variants  |  N:{stats['regions']['North']}  C:{stats['regions']['Central']}  S:{stats['regions']['South']}",
+        f"Strict 1:1 Web Mercator (Zero Coastlines)  |  "
+        f"{stats['total_variants']} variants  |  N:{stats['regions']['North']}  I:{stats['regions'].get('Isan', 0)}  C:{stats['regions']['Central']}  S:{stats['regions']['South']}",
         fill=text_lo,
         font=f_sub,
     )
@@ -1721,19 +1728,21 @@ def main() -> int:
 
     glyphs_out: dict[str, Any] = {}
     global_osm_usage: dict[int, int] = {}
-    region_counts = {"North": 0, "Central": 0, "South": 0}
+    region_counts = {"North": 0, "Isan": 0, "Central": 0, "South": 0}
+    source_counts: dict[str, int] = {sid: 0 for sid in bank["source_ids"]}
     total_variants = 0
     best_scores: list[float] = []
 
-    print("\n[match] Scoring 42 Loopless Thai glyphs (strict 1:1 isotropic Mercator)...")
+    print("\n[match] Scoring 42 Loopless Thai glyphs across 13 hubs (0 coastlines, strict 1:1 Mercator)...")
     for ch in REQUIRED_ORDER:
         gdef = GLYPH_DEFS[ch]
         true_s, rank_s, angs, revs = score_glyph_against_bank(ch, gdef, bank, cos_angles, sin_angles)
         variants = select_diverse_variants(
-            ch, gdef, bank, poly_cache, true_s, rank_s, angs, revs, global_osm_usage, max_variants=3
+            ch, gdef, bank, poly_cache, true_s, rank_s, angs, revs, global_osm_usage, max_variants=13
         )
         for v in variants:
             region_counts[v["region"]] += 1
+            source_counts[v["source_id"]] = source_counts.get(v["source_id"], 0) + 1
         total_variants += len(variants)
         best_scores.append(variants[0]["match_score"])
 
@@ -1759,7 +1768,7 @@ def main() -> int:
     catalog = {
         "meta": {
             "project": "PAI TYPE (ไป)",
-            "version": "1.0.0",
+            "version": "2.0.0",
             "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
             "osm_attribution": "© OpenStreetMap contributors (ODbL)",
             "satellite_attribution": "Tiles © Esri — Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community",
@@ -1768,6 +1777,7 @@ def main() -> int:
                 "total_glyphs": len(glyphs_out),
                 "total_variants": total_variants,
                 "regions": region_counts,
+                "sources": source_counts,
             },
         },
         "glyphs": glyphs_out,
@@ -1775,7 +1785,7 @@ def main() -> int:
 
     OUTPUT_JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
     with OUTPUT_JSON_PATH.open("w", encoding="utf-8") as f:
-        json.dump(catalog, f, ensure_ascii=False, indent=2)
+        json.dump(catalog, f, ensure_ascii=False, separators=(",", ":"))
     print(f"\n[save] Wrote {OUTPUT_JSON_PATH} ({OUTPUT_JSON_PATH.stat().st_size / 1024:.1f} KB)")
 
     render_contact_sheet(catalog, QA_DIR / "glyph_contact_sheet.png")

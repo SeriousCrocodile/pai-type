@@ -2,7 +2,7 @@ export interface ThaiPalette {
   id: string;
   name: string;
   nameTh: string;
-  region: 'North' | 'Central' | 'South' | 'All';
+  region: 'North' | 'Isan' | 'Central' | 'South' | 'All';
   terrain: string;
   route: string;
   note: string;
@@ -76,7 +76,7 @@ export const THAI_PALETTES: ThaiPalette[] = [
     id: 'mekong-ochre',
     name: 'Mekong Ochre',
     nameTh: 'โขงสีทอง',
-    region: 'North',
+    region: 'Isan',
     terrain: '#F0E6D2',
     route: '#7A2E14',
     note: 'Sun-bleached rice paper & terracotta riverbed',

@@ -1,6 +1,6 @@
-import type { GlyphCatalog, GlyphCategory, GlyphEntry, GlyphVariant, ThaiRegion } from '../types/glyph';
+import type { GlyphCatalog, GlyphCategory, GlyphEntry, GlyphVariant } from '../types/glyph';
+import type { DataSourceFilter, WayTypeFilter } from '../data/sources';
 
-export type RegionFilter = 'All' | ThaiRegion;
 export type LayerMode = 'interlaced' | 'overlay' | 'stacked' | 'thai';
 
 export interface Point2D {
@@ -60,7 +60,8 @@ export interface ThaiLayoutResult {
 export interface LayoutOptions {
   flow: number; // 0..100 Catmull-Rom smoothing
   turbulence: number; // 0..100 deterministic seeded displacement
-  regionFilter: RegionFilter;
+  sourceFilter: DataSourceFilter;
+  wayTypeFilter?: WayTypeFilter;
   variantOverrides: Record<string, number>; // char or index key -> variant index
   seed?: number;
 }
@@ -199,10 +200,61 @@ export function pointsToSvgPath(points: Point2D[], flowPct: number): string {
   return d;
 }
 
-/** Selects active variant index honoring regionFilter and user click overrides. */
+/** Returns candidate variant indices matching active sourceFilter and wayTypeFilter. */
+export function filterVariantIndices(
+  entry: GlyphEntry,
+  sourceFilter: DataSourceFilter,
+  wayTypeFilter: WayTypeFilter = 'all',
+): number[] {
+  const variants = entry.variants;
+  if (!variants.length) return [];
+
+  let sourceMatched: number[] = [];
+  if (sourceFilter === 'All') {
+    sourceMatched = variants.map((_, i) => i);
+  } else if (sourceFilter.startsWith('region:')) {
+    const reg = sourceFilter.slice(7);
+    sourceMatched = variants
+      .map((v, i) => (v.region === reg ? i : -1))
+      .filter((i) => i >= 0);
+  } else {
+    sourceMatched = variants
+      .map((v, i) => (v.source_id === sourceFilter ? i : -1))
+      .filter((i) => i >= 0);
+  }
+
+  if (!sourceMatched.length) {
+    sourceMatched = variants.map((_, i) => i);
+  }
+
+  if (wayTypeFilter === 'all') return sourceMatched;
+
+  const wayMatched = sourceMatched.filter((idx) => {
+    const ft = variants[idx].feature_type;
+    return wayTypeFilter === 'road' ? ft === 'road' : ft === 'river' || ft === 'khlong';
+  });
+
+  if (wayMatched.length > 0) return wayMatched;
+
+  // Fallback across all sources if active hub lacks requested way type for this glyph
+  const globalWayMatched = variants
+    .map((v, i) => {
+      const ok =
+        wayTypeFilter === 'road'
+          ? v.feature_type === 'road'
+          : v.feature_type === 'river' || v.feature_type === 'khlong';
+      return ok ? i : -1;
+    })
+    .filter((i) => i >= 0);
+
+  return globalWayMatched.length > 0 ? sourceMatched : sourceMatched;
+}
+
+/** Selects active variant index honoring sourceFilter, wayTypeFilter, and user click overrides. */
 export function resolveVariant(
   entry: GlyphEntry,
-  regionFilter: RegionFilter,
+  sourceFilter: DataSourceFilter,
+  wayTypeFilter: WayTypeFilter = 'all',
   overrideIndex?: number,
 ): { variant: GlyphVariant; index: number } {
   const variants = entry.variants;
@@ -211,6 +263,7 @@ export function resolveVariant(
       index: 0,
       variant: {
         id: `${entry.char}-0`,
+        source_id: 'bangkok',
         feature_name: entry.name_en,
         feature_type: 'road',
         province: 'Thailand',
@@ -237,14 +290,9 @@ export function resolveVariant(
     return { variant: variants[idx], index: idx };
   }
 
-  if (regionFilter !== 'All') {
-    const matchIdx = variants.findIndex((v) => v.region === regionFilter);
-    if (matchIdx >= 0) {
-      return { variant: variants[matchIdx], index: matchIdx };
-    }
-  }
-
-  return { variant: variants[0], index: 0 };
+  const pool = filterVariantIndices(entry, sourceFilter, wayTypeFilter);
+  const chosenIdx = pool[0] ?? 0;
+  return { variant: variants[chosenIdx], index: chosenIdx };
 }
 
 /**
@@ -490,7 +538,12 @@ function buildPlacedGlyph(
   options: LayoutOptions,
 ): PlacedGlyph {
   const override = options.variantOverrides[`${idx}-${char}`] ?? options.variantOverrides[char];
-  const { variant, index: variantIndex } = resolveVariant(entry, options.regionFilter, override);
+  const { variant, index: variantIndex } = resolveVariant(
+    entry,
+    options.sourceFilter,
+    options.wayTypeFilter ?? 'all',
+    override,
+  );
 
   // STRICT 1:1 translation inside native viewBox="0 0 100 120" — zero non-uniform stretch!
   const rawPoints: Point2D[] = variant.points_norm.map(([nx, ny]) => ({
@@ -743,7 +796,7 @@ export function layoutSingleGlyph(
   referencePathD: string;
   points: Point2D[];
 } {
-  const { variant } = resolveVariant(entry, 'All', variantIndex);
+  const { variant } = resolveVariant(entry, 'All', 'all', variantIndex);
   const rawPoints: Point2D[] = variant.points_norm.map(([nx, ny]) => ({
     x: nx,
     y: ny,

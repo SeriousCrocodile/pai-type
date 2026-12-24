@@ -57,19 +57,25 @@ export const DesignSystemSection: React.FC<DesignSystemSectionProps> = ({
           <p className="max-w-lg text-sm leading-relaxed opacity-65">{t.system.subtitle}</p>
         </div>
 
-        {/* 1. Three Thai Geographic Layers */}
+        {/* 1. Four Thai Geographic Movement Regions */}
         <div>
           <h3 className="mb-6 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] opacity-65">
             <MapPin className="h-3.5 w-3.5" style={{ color: routeColor }} />
             {t.system.layersTitle}
           </h3>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 tag: 'NORTH · 18°–20°N',
                 title: 'Highland Switchbacks',
                 desc: t.system.northDesc,
                 path: 'M12 68 C26 68 22 46 44 46 C62 46 58 26 84 26 C98 26 102 40 120 34',
+              },
+              {
+                tag: 'ISAN · 15°–18°N',
+                title: 'Mekong, Chi & Mun',
+                desc: t.system.isanDesc,
+                path: 'M10 58 C28 24 54 68 78 36 C96 14 114 48 130 28',
               },
               {
                 tag: 'CENTRAL · 13°–15°N',
@@ -79,7 +85,7 @@ export const DesignSystemSection: React.FC<DesignSystemSectionProps> = ({
               },
               {
                 tag: 'SOUTH · 6°–10°N',
-                title: 'Coastlines & Lagoons',
+                title: 'Passes & Island Canals',
                 desc: t.system.southDesc,
                 path: 'M10 62 C30 56 38 22 64 26 C88 30 96 54 128 48',
               },

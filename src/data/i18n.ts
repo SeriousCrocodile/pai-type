@@ -20,6 +20,12 @@ export interface UIStrings {
     turbulence: string;
     current: string;
     region: string;
+    source: string;
+    regionsTab: string;
+    provincesTab: string;
+    allWays: string;
+    roadsOnly: string;
+    waterOnly: string;
     allShort: string;
     northShort: string;
     centralShort: string;
@@ -84,6 +90,7 @@ export interface UIStrings {
     variant: string;
     emptyState: string;
     north: string;
+    isan: string;
     central: string;
     south: string;
   };
@@ -101,6 +108,7 @@ export interface UIStrings {
     methodologyTitle: string;
     methodologyBody: string;
     northDesc: string;
+    isanDesc: string;
     centralDesc: string;
     southDesc: string;
     layer1Title: string;
@@ -148,6 +156,12 @@ export const I18N: Record<UILang, UIStrings> = {
       turbulence: 'TURB',
       current: 'CURRENT',
       region: 'REGION',
+      source: 'SOURCE',
+      regionsTab: 'Regions',
+      provincesTab: 'Provinces & Cities',
+      allWays: 'All Ways',
+      roadsOnly: 'Roads',
+      waterOnly: 'Rivers & Khlongs',
       allShort: 'ALL',
       northShort: 'N',
       centralShort: 'C',
@@ -196,7 +210,7 @@ export const I18N: Record<UILang, UIStrings> = {
       eyebrow: '01 · PILOT DESTINATIONS',
       title: 'Nine coordinates of Thailand',
       subtitle:
-        'Every word is assembled live from real OpenStreetMap roads, rivers, khlongs, and coastlines — click any specimen to inspect and remix in the Studio.',
+        'Every word is assembled live from real OpenStreetMap roads, rivers, and khlongs across Thailand — click any specimen to inspect and remix in the Studio.',
       loadInStudio: 'Open in Studio',
       points: 'pts',
       glyphs: 'glyphs',
@@ -215,6 +229,7 @@ export const I18N: Record<UILang, UIStrings> = {
       variant: 'Variant',
       emptyState: 'Glyph catalog is being generated. Traced specimens will appear here automatically.',
       north: 'North',
+      isan: 'Isan',
       central: 'Central',
       south: 'South',
     },
@@ -232,10 +247,11 @@ export const I18N: Record<UILang, UIStrings> = {
       typeScaleTitle: 'Typography Scale',
       methodologyTitle: 'Strict 1:1 Satellite-Fidelity Standard',
       methodologyBody:
-        'Each glyph variant is selected by sliding along real OpenStreetMap road, river, khlong, and coastline centerlines, then rigidly rotated and uniformly scaled in EPSG:3857. Zero stretching, zero horizontal/vertical flipping, zero invented curves.',
-      northDesc: 'Highland switchbacks climbing mountain passes across Chiang Mai, Pai, and Nan.',
-      centralDesc: 'Meandering oxbows of the Chao Phraya and orthogonal historic khlong canals.',
-      southDesc: 'Andaman headlands, Songkhla dual-sea lagoons, and braided mangrove estuaries.',
+        'Each glyph variant is selected by sliding along real OpenStreetMap road, river, and khlong centerlines across 13 Thai province/city hubs — zero coastlines, zero stretching, zero mirroring.',
+      northDesc: 'Highland switchbacks across Chiang Mai, Pai & Nan plus the Ping and Nan rivers.',
+      isanDesc: 'Mekong, Chi & Mun river bends paired with Khorat Plateau highways.',
+      centralDesc: 'Chao Phraya, Tha Chin & Mae Klong rivers and dense khlong canals.',
+      southDesc: 'Phuket mountain roads, U-Taphao & Pak Phanang rivers, and southern transit routes.',
       layer1Title: 'Layer 01 · Thai GPS Movement',
       layer1Body: 'Loopless Thai skeleton traced 1:1 from satellite-verified geographic segments.',
       layer2Title: 'Layer 02 · Geometric English',
@@ -280,6 +296,12 @@ export const I18N: Record<UILang, UIStrings> = {
       turbulence: 'ความสั่น',
       current: 'กระแส',
       region: 'ภูมิภาค',
+      source: 'แหล่งข้อมูล',
+      regionsTab: 'ภูมิภาค',
+      provincesTab: 'จังหวัดและเมือง',
+      allWays: 'ทุกเส้นทาง',
+      roadsOnly: 'ถนน',
+      waterOnly: 'แม่น้ำและคลอง',
       allShort: 'ทั้งหมด',
       northShort: 'เหนือ',
       centralShort: 'กลาง',
@@ -345,6 +367,7 @@ export const I18N: Record<UILang, UIStrings> = {
       variant: 'สายทาง',
       emptyState: 'กำลังสร้างข้อมูลอักขระ ข้อมูลจะปรากฏโดยอัตโนมัติ',
       north: 'เหนือ',
+      isan: 'อีสาน',
       central: 'กลาง',
       south: 'ใต้',
     },
@@ -362,9 +385,10 @@ export const I18N: Record<UILang, UIStrings> = {
       methodologyTitle: 'มาตรฐานความแม่นยำดาวเทียม 1:1',
       methodologyBody:
         'ทุกรูปแบบอักขระถูกสกัดจากเส้นกึ่งกลางถนน แม่น้ำ คลอง และชายฝั่งจริงจาก OpenStreetMap หมุนและย่อขยายอย่างสม่ำเสมอในระบบ EPSG:3857',
-      northDesc: 'โค้งเขาสูงและทางขึ้นดอยในเชียงใหม่ ปาย และน่าน',
-      centralDesc: 'คุ้งน้ำเจ้าพระยาและโครงข่ายคลองประวัติศาสตร์',
-      southDesc: 'แหลมอันดามัน ทะเลสาบสงขลา และป่าชายเลนตรัง',
+      northDesc: 'โค้งเขาสูงในเชียงใหม่ ปาย และน่าน พร้อมแม่น้ำปิงและแม่น้ำน่าน',
+      isanDesc: 'คุ้งแม่น้ำโขง ชี และมูล รวมถึงทางหลวงภาคอีสาน',
+      centralDesc: 'แม่น้ำเจ้าพระยา ท่าจีน แม่กลอง และโครงข่ายคลอง',
+      southDesc: 'ถนนภูเขาภูเก็ต คลองอู่ตะเภา แม่น้ำปากพนัง และทางหลวงภาคใต้',
       layer1Title: 'ชั้น 01 · เส้นทาง GPS ภาษาไทย',
       layer1Body: 'อักษรไทยไร้หัวที่ถอดจากเส้นทางจริง 1:1',
       layer2Title: 'ชั้น 02 · ภาษาอังกฤษเรขาคณิต',

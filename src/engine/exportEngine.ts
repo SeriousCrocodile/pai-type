@@ -5,8 +5,8 @@ import {
   layoutThaiWord,
   type LayerMode,
   type PlacedGlyph,
-  type RegionFilter,
 } from './thaiLayout';
+import { getSourceLabel, type DataSourceFilter, type WayTypeFilter } from '../data/sources';
 
 export type ExportFormat = 'png-1-1' | 'png-9-16' | 'png-4-5';
 
@@ -37,7 +37,8 @@ export interface ExportParams {
   stroke: number;
   flow: number;
   turbulence: number;
-  regionFilter: RegionFilter;
+  sourceFilter: DataSourceFilter;
+  wayTypeFilter: WayTypeFilter;
   variantOverrides: Record<string, number>;
   layerMode: LayerMode;
 }
@@ -148,7 +149,7 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
   ctx.textAlign = 'right';
   ctx.fillStyle = mutedColor;
   ctx.font = `400 ${Math.round(w * 0.0115)}px "Martian Mono", monospace`;
-  const modeTag = params.regionFilter === 'All' ? 'THAILAND 1:1' : `${params.regionFilter.toUpperCase()} REGION`;
+  const modeTag = getSourceLabel(params.sourceFilter, false).toUpperCase();
   ctx.fillText(`${modeTag}  ·  ${spec.ratio}`, w - pad, headerY);
   ctx.restore();
 
@@ -156,7 +157,8 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
   const layout = layoutThaiWord(params.thaiText, params.catalog, {
     flow: params.flow,
     turbulence: params.turbulence,
-    regionFilter: params.regionFilter,
+    sourceFilter: params.sourceFilter,
+    wayTypeFilter: params.wayTypeFilter,
     variantOverrides: params.variantOverrides,
   });
 

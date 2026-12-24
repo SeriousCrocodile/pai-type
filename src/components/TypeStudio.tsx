@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { ExternalLink, Maximize2, X } from 'lucide-react';
 import type { GlyphCatalog, GlyphEntry } from '../types/glyph';
+import type { DataSourceFilter, WayTypeFilter } from '../data/sources';
 import {
   computeInterlacedChars,
   layoutThaiWord,
   type LayerMode,
   type PlacedGlyph,
-  type RegionFilter,
 } from '../engine/thaiLayout';
 import { hexToRgba, isLightHex } from '../data/palettes';
 import type { UIStrings } from '../data/i18n';
@@ -25,7 +25,8 @@ interface TypeStudioProps {
   flow: number;
   turbulence: number;
   currentOn: boolean;
-  regionFilter: RegionFilter;
+  sourceFilter: DataSourceFilter;
+  wayTypeFilter: WayTypeFilter;
   variantOverrides: Record<string, number>;
   layerMode: LayerMode;
   shuffleSeed: number;
@@ -52,7 +53,8 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
   flow,
   turbulence,
   currentOn,
-  regionFilter,
+  sourceFilter,
+  wayTypeFilter,
   variantOverrides,
   layerMode,
   shuffleSeed,
@@ -72,11 +74,12 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
       layoutThaiWord(thaiText, catalog, {
         flow,
         turbulence,
-        regionFilter,
+        sourceFilter,
+        wayTypeFilter,
         variantOverrides,
         seed: shuffleSeed,
       }),
-    [thaiText, catalog, flow, turbulence, regionFilter, variantOverrides, shuffleSeed],
+    [thaiText, catalog, flow, turbulence, sourceFilter, wayTypeFilter, variantOverrides, shuffleSeed],
   );
 
   const hoveredGlyph = useMemo(

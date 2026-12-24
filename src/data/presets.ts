@@ -1,4 +1,5 @@
 import type { ThaiRegion } from '../types/glyph';
+import type { DataSourceFilter } from './sources';
 
 export type PresetCategory = 'cities' | 'verbs' | 'regions' | 'landmarks';
 
@@ -8,6 +9,7 @@ export interface PresetItem {
   thai: string;
   english: string;
   region: ThaiRegion | 'All';
+  defaultSource?: DataSourceFilter;
   tagline: string;
 }
 
@@ -21,6 +23,7 @@ export const PRESETS: PresetItem[] = [
     thai: 'ไป',
     english: 'GO',
     region: 'All',
+    defaultSource: 'All',
     tagline: 'Verb “to go” — manifesto of motion across Thailand.',
   },
   {
@@ -29,7 +32,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'มา',
     english: 'COME',
     region: 'All',
-    tagline: 'Arriving along rivers, roads, and coastal currents.',
+    defaultSource: 'All',
+    tagline: 'Arriving along rivers, roads, and khlongs.',
   },
   {
     id: 'verb-flow',
@@ -37,6 +41,7 @@ export const PRESETS: PresetItem[] = [
     thai: 'ไหล',
     english: 'FLOW',
     region: 'Central',
+    defaultSource: 'region:Central',
     tagline: 'Meandering water shaping the central plains.',
   },
   {
@@ -45,6 +50,7 @@ export const PRESETS: PresetItem[] = [
     thai: 'เดิน',
     english: 'WALK',
     region: 'All',
+    defaultSource: 'All',
     tagline: 'Step-by-step cadence along khlongs and ridges.',
   },
   {
@@ -53,6 +59,7 @@ export const PRESETS: PresetItem[] = [
     thai: 'วิ่ง',
     english: 'RUN',
     region: 'All',
+    defaultSource: 'All',
     tagline: 'Direct momentum across open terrain.',
   },
   {
@@ -61,6 +68,7 @@ export const PRESETS: PresetItem[] = [
     thai: 'ขับ',
     english: 'DRIVE',
     region: 'North',
+    defaultSource: 'chiang-mai-pai',
     tagline: 'Climbing Route 1095 hairpins toward the north.',
   },
   {
@@ -69,6 +77,7 @@ export const PRESETS: PresetItem[] = [
     thai: 'ล่อง',
     english: 'DRIFT',
     region: 'Central',
+    defaultSource: 'bangkok',
     tagline: 'Gliding downstream through Chao Phraya bends.',
   },
   {
@@ -77,6 +86,7 @@ export const PRESETS: PresetItem[] = [
     thai: 'บิน',
     english: 'FLY',
     region: 'All',
+    defaultSource: 'All',
     tagline: 'Crossing mountain passes from above.',
   },
   {
@@ -84,8 +94,9 @@ export const PRESETS: PresetItem[] = [
     category: 'verbs',
     thai: 'ข้าม',
     english: 'CROSS',
-    region: 'All',
-    tagline: 'Bridging rivers, bays, and borders.',
+    region: 'Isan',
+    defaultSource: 'mekong-loei',
+    tagline: 'Bridging rivers, valleys, and borders.',
   },
   {
     id: 'verb-wander',
@@ -93,6 +104,7 @@ export const PRESETS: PresetItem[] = [
     thai: 'หลง',
     english: 'WANDER',
     region: 'North',
+    defaultSource: 'nan',
     tagline: 'Getting happily lost in highland valleys.',
   },
   {
@@ -100,17 +112,19 @@ export const PRESETS: PresetItem[] = [
     category: 'verbs',
     thai: 'พาย',
     english: 'PADDLE',
-    region: 'South',
-    tagline: 'Navigating quiet mangrove channels by hand.',
+    region: 'Central',
+    defaultSource: 'samut-sakhon',
+    tagline: 'Navigating quiet khlong channels by hand.',
   },
 
-  // --- CITIES (11) ---
+  // --- CITIES (15) ---
   {
     id: 'city-pai',
     category: 'cities',
     thai: 'ปาย',
     english: 'PAI',
     region: 'North',
+    defaultSource: 'chiang-mai-pai',
     tagline: 'Mountain valley town on Route 1095 (Mae Hong Son).',
   },
   {
@@ -119,7 +133,26 @@ export const PRESETS: PresetItem[] = [
     thai: 'กรุงเทพมหานคร',
     english: 'BANGKOK',
     region: 'Central',
+    defaultSource: 'bangkok',
     tagline: 'Chao Phraya oxbows & historic khlong networks.',
+  },
+  {
+    id: 'city-samut-sakhon',
+    category: 'cities',
+    thai: 'สมุทรสาคร',
+    english: 'SAMUT SAKHON',
+    region: 'Central',
+    defaultSource: 'samut-sakhon',
+    tagline: 'Tha Chin River & Mahachai canal networks.',
+  },
+  {
+    id: 'city-ayutthaya',
+    category: 'cities',
+    thai: 'อยุธยา',
+    english: 'AYUTTHAYA',
+    region: 'Central',
+    defaultSource: 'ayutthaya',
+    tagline: 'Historic river confluence of Chao Phraya & Pa Sak.',
   },
   {
     id: 'city-chiangmai',
@@ -127,39 +160,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'เชียงใหม่',
     english: 'CHIANG MAI',
     region: 'North',
+    defaultSource: 'chiang-mai-pai',
     tagline: 'Doi Inthanon ridges & northern switchbacks.',
-  },
-  {
-    id: 'city-phuket',
-    category: 'cities',
-    thai: 'ภูเก็ต',
-    english: 'PHUKET',
-    region: 'South',
-    tagline: 'Andaman headlands & coastal peninsulas.',
-  },
-  {
-    id: 'city-songkhla',
-    category: 'cities',
-    thai: 'สงขลา',
-    english: 'SONGKHLA',
-    region: 'South',
-    tagline: 'Dual-sea lagoon channels around Koh Yo.',
-  },
-  {
-    id: 'city-nakhon',
-    category: 'cities',
-    thai: 'นครศรีธรรมราช',
-    english: 'NAKHON SI THAMMARAT',
-    region: 'South',
-    tagline: 'Southern rivers meeting the Gulf shoreline.',
-  },
-  {
-    id: 'city-surat',
-    category: 'cities',
-    thai: 'สุราษฎร์ธานี',
-    english: 'SURAT THANI',
-    region: 'South',
-    tagline: 'Tapi River delta & eastern Gulf bends.',
   },
   {
     id: 'city-nan',
@@ -167,7 +169,62 @@ export const PRESETS: PresetItem[] = [
     thai: 'น่าน',
     english: 'NAN',
     region: 'North',
-    tagline: 'Nan sky-ridge mountain road hairpins.',
+    defaultSource: 'nan',
+    tagline: 'Nan sky-ridge mountain road hairpins & river.',
+  },
+  {
+    id: 'city-khonkaen',
+    category: 'cities',
+    thai: 'ขอนแก่น',
+    english: 'KHON KAEN',
+    region: 'Isan',
+    defaultSource: 'khon-kaen',
+    tagline: 'Chi & Phong rivers across central Isan.',
+  },
+  {
+    id: 'city-ubon',
+    category: 'cities',
+    thai: 'อุบลราชธานี',
+    english: 'UBON RATCHATHANI',
+    region: 'Isan',
+    defaultSource: 'ubon',
+    tagline: 'Mun River meanders in eastern Isan.',
+  },
+  {
+    id: 'city-phuket',
+    category: 'cities',
+    thai: 'ภูเก็ต',
+    english: 'PHUKET',
+    region: 'South',
+    defaultSource: 'phuket',
+    tagline: 'Hillside switchback roads & island canals.',
+  },
+  {
+    id: 'city-songkhla',
+    category: 'cities',
+    thai: 'สงขลา',
+    english: 'SONGKHLA',
+    region: 'South',
+    defaultSource: 'hat-yai-songkhla',
+    tagline: 'U-Taphao Canal & southern highway links.',
+  },
+  {
+    id: 'city-nakhon',
+    category: 'cities',
+    thai: 'นครศรีธรรมราช',
+    english: 'NAKHON SI THAMMARAT',
+    region: 'South',
+    defaultSource: 'nakhon-si-thammarat',
+    tagline: 'Pak Phanang River & Khao Luang mountain roads.',
+  },
+  {
+    id: 'city-surat',
+    category: 'cities',
+    thai: 'สุราษฎร์ธานี',
+    english: 'SURAT THANI',
+    region: 'South',
+    defaultSource: 'surat-thani',
+    tagline: 'Tapi & Phum Duang rivers and Route 401.',
   },
   {
     id: 'city-trang',
@@ -175,7 +232,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'ตรัง',
     english: 'TRANG',
     region: 'South',
-    tagline: 'Mangrove estuaries & quiet Andaman passages.',
+    defaultSource: 'krabi-trang',
+    tagline: 'Trang River meanders & southern inland routes.',
   },
   {
     id: 'city-krabi',
@@ -183,7 +241,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'กระบี่',
     english: 'KRABI',
     region: 'South',
-    tagline: 'Limestone bay coastlines & tidal channels.',
+    defaultSource: 'krabi-trang',
+    tagline: 'Krabi inland rivers & limestone valley roads.',
   },
   {
     id: 'city-phangnga',
@@ -191,7 +250,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'พังงา',
     english: 'PHANG NGA',
     region: 'South',
-    tagline: 'Karst islands & emerald sea passages.',
+    defaultSource: 'krabi-trang',
+    tagline: 'Mountain valley roads & river passages.',
   },
 
   // --- REGIONS (6) ---
@@ -201,7 +261,17 @@ export const PRESETS: PresetItem[] = [
     thai: 'ภาคเหนือ',
     english: 'NORTH',
     region: 'North',
-    tagline: 'Highland roads, ridgelines & cool northern rivers.',
+    defaultSource: 'region:North',
+    tagline: 'Highland roads, ridgelines & northern rivers.',
+  },
+  {
+    id: 'region-isan',
+    category: 'regions',
+    thai: 'อีสาน',
+    english: 'ISAN',
+    region: 'Isan',
+    defaultSource: 'region:Isan',
+    tagline: 'Mekong, Chi & Mun rivers across the Khorat Plateau.',
   },
   {
     id: 'region-central',
@@ -209,7 +279,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'ภาคกลาง',
     english: 'CENTRAL',
     region: 'Central',
-    tagline: 'Alluvial plains, khlongs & Chao Phraya meanders.',
+    defaultSource: 'region:Central',
+    tagline: 'Alluvial rivers & dense historic khlong canals.',
   },
   {
     id: 'region-south',
@@ -217,15 +288,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'ภาคใต้',
     english: 'SOUTH',
     region: 'South',
-    tagline: 'Two coastlines, lagoons & mangrove waterways.',
-  },
-  {
-    id: 'region-isan',
-    category: 'regions',
-    thai: 'อีสาน',
-    english: 'ISAN',
-    region: 'Central',
-    tagline: 'Khorat Plateau rivers curving toward the Mekong.',
+    defaultSource: 'region:South',
+    tagline: 'Peninsular highways, mountain passes & canals.',
   },
   {
     id: 'region-east',
@@ -233,7 +297,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'ภาคตะวันออก',
     english: 'EAST',
     region: 'Central',
-    tagline: 'Eastern Gulf arcs & coastal corridors.',
+    defaultSource: 'region:Central',
+    tagline: 'Eastern highways & lowland canal corridors.',
   },
   {
     id: 'region-west',
@@ -241,7 +306,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'ภาคตะวันตก',
     english: 'WEST',
     region: 'Central',
-    tagline: 'Border ranges & Mae Klong valley bends.',
+    defaultSource: 'samut-sakhon',
+    tagline: 'Mae Klong valley waterways & border roads.',
   },
 
   // --- LANDMARKS (7) ---
@@ -251,14 +317,16 @@ export const PRESETS: PresetItem[] = [
     thai: 'เจ้าพระยา',
     english: 'CHAO PHRAYA',
     region: 'Central',
-    tagline: 'Thailand’s central waterway running to the Gulf.',
+    defaultSource: 'bangkok',
+    tagline: 'Thailand’s central river artery through Bangkok & Ayutthaya.',
   },
   {
     id: 'landmark-mekong',
     category: 'landmarks',
     thai: 'แม่โขง',
     english: 'MEKONG',
-    region: 'Central',
+    region: 'Isan',
+    defaultSource: 'mekong-loei',
     tagline: 'Sweeping border river bends along Isan.',
   },
   {
@@ -267,15 +335,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'ดอยอินทนนท์',
     english: 'DOI INTHANON',
     region: 'North',
+    defaultSource: 'chiang-mai-pai',
     tagline: 'Highway 1009 climbing Thailand’s highest peak.',
-  },
-  {
-    id: 'landmark-andaman',
-    category: 'landmarks',
-    thai: 'อันดามัน',
-    english: 'ANDAMAN',
-    region: 'South',
-    tagline: 'Western sea headlands, bays & island chains.',
   },
   {
     id: 'landmark-bangkrachao',
@@ -283,15 +344,8 @@ export const PRESETS: PresetItem[] = [
     thai: 'บางกะเจ้า',
     english: 'BANG KRACHAO',
     region: 'Central',
+    defaultSource: 'bangkok',
     tagline: 'The iconic Chao Phraya oxbow green lung loop.',
-  },
-  {
-    id: 'landmark-songkhlalake',
-    category: 'landmarks',
-    thai: 'ทะเลสาบสงขลา',
-    english: 'SONGKHLA LAKE',
-    region: 'South',
-    tagline: 'Thailand’s largest natural coastal lagoon.',
   },
   {
     id: 'landmark-khlong',
@@ -299,6 +353,25 @@ export const PRESETS: PresetItem[] = [
     thai: 'คลอง',
     english: 'KHLONG',
     region: 'Central',
-    tagline: 'Historic Thai canal arteries woven through cities.',
+    defaultSource: 'samut-sakhon',
+    tagline: 'Historic Thai canal arteries woven through provinces.',
+  },
+  {
+    id: 'landmark-andaman',
+    category: 'landmarks',
+    thai: 'อันดามัน',
+    english: 'ANDAMAN',
+    region: 'South',
+    defaultSource: 'krabi-trang',
+    tagline: 'Southern rivers & hillside roads leading west.',
+  },
+  {
+    id: 'landmark-songkhlalake',
+    category: 'landmarks',
+    thai: 'ทะเลสาบสงขลา',
+    english: 'SONGKHLA LAKE',
+    region: 'South',
+    defaultSource: 'hat-yai-songkhla',
+    tagline: 'Canals & feeder routes linking Hat Yai to Songkhla.',
   },
 ];

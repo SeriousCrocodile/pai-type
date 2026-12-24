@@ -107,7 +107,8 @@ def main() -> int:
         errors.append(f"Codepoint mismatch: missing={missing}, extra={extra}")
 
     total_variants = 0
-    region_counts = {"North": 0, "Central": 0, "South": 0}
+    region_counts = {"North": 0, "Isan": 0, "Central": 0, "South": 0}
+    source_counts: dict[str, int] = {}
     rot_north_up = 0
     best_scores: list[float] = []
     all_scores: list[float] = []
@@ -126,7 +127,7 @@ def main() -> int:
             continue
         g = glyphs[ch]
         variants = g.get("variants", [])
-        if not (1 <= len(variants) <= 3):
+        if not (1 <= len(variants) <= 13):
             errors.append(f"{g.get('codepoint', ch)}: invalid variant count {len(variants)}")
             continue
 
@@ -155,6 +156,16 @@ def main() -> int:
             else:
                 region_counts[reg] += 1
                 g_regs.append(reg[0])
+
+            ft = v.get("feature_type")
+            if ft not in ("road", "river", "khlong"):
+                errors.append(f"{vid}: forbidden feature_type '{ft}' (zero coastlines allowed!)")
+
+            sid = v.get("source_id")
+            if not sid:
+                errors.append(f"{vid}: missing source_id")
+            else:
+                source_counts[sid] = source_counts.get(sid, 0) + 1
 
             score = v.get("match_score")
             if score is None or not (0.0 <= score <= 100.0):
