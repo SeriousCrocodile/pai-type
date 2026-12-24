@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useState } from 'react';
+import rawCatalog from './data/glyphs.json';
+import type { GlyphCatalog, GlyphEntry, PilotWord } from './types/glyph';
+import { DEFAULT_PALETTE, type ThaiPalette } from './data/palettes';
+import { I18N, type UILang } from './data/i18n';
+import type { LayerMode, PlacedGlyph, RegionFilter } from './engine/thaiLayout';
+import { exportCompositionPng } from './engine/exportEngine';
+import { NavBar } from './components/NavBar';
+import { TypeStudio } from './components/TypeStudio';
+import { ControlDock, type ExportChoice } from './components/ControlDock';
+import { DestinationsGallery } from './components/DestinationsGallery';
+import { GlyphAtlas } from './components/GlyphAtlas';
+import { DesignSystemSection } from './components/DesignSystemSection';
+import { SatelliteModal } from './components/SatelliteModal';
+import { LicenseModal } from './components/LicenseModal';
+import { Footer } from './components/Footer';
+
+const catalog = rawCatalog as unknown as GlyphCatalog;
+
+export function App() {
+  const [lang, setLang] = useState<UILang>('en');
+  const t = I18N[lang];
+
+  // Composition state
+  const [thaiText, setThaiText] = useState<string>(catalog.meta.pilot_words[0]?.thai ?? 'ไป');
+  const [englishText, setEnglishText] = useState<string>(
+    catalog.meta.pilot_words[0]?.english ?? 'PAI',
+  );
+  const [terrainColor, setTerrainColor] = useState<string>(DEFAULT_PALETTE.terrain);
+  const [routeColor, setRouteColor] = useState<string>(DEFAULT_PALETTE.route);
+
+  // Geometry controls (strict 1:1 satellite fidelity: turbulence defaults to 0%)
+  const [stroke, setStroke] = useState<number>(11);
+  const [flow, setFlow] = useState<number>(15);
+  const [turbulence, setTurbulence] = useState<number>(0);
+  const [currentOn, setCurrentOn] = useState<boolean>(false);
+  const [streamOn, setStreamOn] = useState<boolean>(true);
+  const [regionFilter, setRegionFilter] = useState<RegionFilter>('All');
+  const [layerMode, setLayerMode] = useState<LayerMode>('interlaced');
+  const [variantOverrides, setVariantOverrides] = useState<Record<string, number>>({});
+  const [shuffleSeed, setShuffleSeed] = useState<number>(7);
+
+  // Proof & Export UI state
+  const [satelliteOpen, setSatelliteOpen] = useState<boolean>(false);
+  const [selectedGlyphKey, setSelectedGlyphKey] = useState<string | null>(null);
+  const [exportChoice, setExportChoice] = useState<ExportChoice>('png-1-1');
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+
+  // Modals
+  const [modalEntry, setModalEntry] = useState<{ entry: GlyphEntry; idx: number } | null>(null);
+  const [licenseOpen, setLicenseOpen] = useState<boolean>(false);
+  const [licenseTriggeredBySvg, setLicenseTriggeredBySvg] = useState<boolean>(false);
+
+  // Keep CSS variables aligned with active palette
+  useEffect(() => {
+    document.documentElement.style.setProperty('--studio-terrain', terrainColor);
+    document.documentElement.style.setProperty('--studio-route', routeColor);
+  }, [terrainColor, routeColor]);
+
+  const handleSelectPreset = useCallback((word: PilotWord) => {
+    setThaiText(word.thai);
+    setEnglishText(word.english);
+    setRegionFilter(word.region === 'All' ? 'All' : word.region);
+    setVariantOverrides({});
+    setSelectedGlyphKey(null);
+  }, []);
+
+  const handleShuffleVariants = useCallback(() => {
+    const next: Record<string, number> = {};
+    const chars = Array.from(thaiText);
+    chars.forEach((ch, idx) => {
+      const entry = catalog.glyphs[ch];
+      if (entry && entry.variants.length > 1) {
+        next[`${idx}-${ch}`] = Math.floor(Math.random() * entry.variants.length);
+      }
+    });
+    setVariantOverrides(next);
+    setShuffleSeed((s) => s + 1);
+  }, [thaiText]);
+
+  const handleCycleGlyphVariant = useCallback((glyph: PlacedGlyph) => {
+    const total = glyph.entry.variants.length;
+    if (total <= 1) return;
+    setVariantOverrides((prev) => ({
+      ...prev,
+      [glyph.key]: (glyph.variantIndex + 1) % total,
+    }));
+  }, []);
+
+  const handleApplyPalette = useCallback((pal: ThaiPalette) => {
+    setTerrainColor(pal.terrain);
+    setRouteColor(pal.route);
+  }, []);
+
+  const runPngExport = useCallback(
+    async (format: 'png-1-1' | 'png-9-16' | 'png-4-5') => {
+      setIsExporting(true);
+      try {
+        await exportCompositionPng({
+          format,
+          thaiText,
+          englishText,
+          catalog,
+          terrain: terrainColor,
+          route: routeColor,
+          stroke,
+          flow,
+          turbulence,
+          stream: streamOn,
+          regionFilter,
+          variantOverrides,
+          layerMode,
+        });
+      } catch (err) {
+        console.error('Export failed:', err);
+      } finally {
+        setIsExporting(false);
+      }
+    },
+    [
+      thaiText,
+      englishText,
+      terrainColor,
+      routeColor,
+      stroke,
+      flow,
+      turbulence,
+      streamOn,
+      regionFilter,
+      variantOverrides,
+      layerMode,
+    ],
+  );
+
+  const handleExportChoiceChange = useCallback((choice: ExportChoice) => {
+    setExportChoice(choice);
+    if (choice === 'svg-locked') {
+      setLicenseTriggeredBySvg(true);
+      setLicenseOpen(true);
+    }
+  }, []);
+
+  const handleSaveExport = useCallback(() => {
+    if (exportChoice === 'svg-locked') {
+      setLicenseTriggeredBySvg(true);
+      setLicenseOpen(true);
+      return;
+    }
+    void runPngExport(exportChoice);
+  }, [exportChoice, runPngExport]);
+
+  return (
+    <div className="min-h-screen w-full" style={{ backgroundColor: terrainColor }}>
+      <NavBar
+        routeColor={routeColor}
+        terrainColor={terrainColor}
+        lang={lang}
+        onToggleLang={() => setLang((l) => (l === 'en' ? 'th' : 'en'))}
+        onOpenLicense={() => {
+          setLicenseTriggeredBySvg(false);
+          setLicenseOpen(true);
+        }}
+        t={t}
+      />
+
+      <main>
+        <TypeStudio
+          catalog={catalog}
+          thaiText={thaiText}
+          englishText={englishText}
+          terrainColor={terrainColor}
+          routeColor={routeColor}
+          stroke={stroke}
+          flow={flow}
+          turbulence={turbulence}
+          currentOn={currentOn}
+          streamOn={streamOn}
+          regionFilter={regionFilter}
+          variantOverrides={variantOverrides}
+          layerMode={layerMode}
+          shuffleSeed={shuffleSeed}
+          onCycleGlyphVariant={handleCycleGlyphVariant}
+          satelliteOpen={satelliteOpen}
+          onCloseSatellite={() => setSatelliteOpen(false)}
+          selectedGlyphKey={selectedGlyphKey}
+          onSelectGlyphKey={setSelectedGlyphKey}
+          onOpenSatelliteModal={(entry, idx) => setModalEntry({ entry, idx })}
+          dock={
+            <ControlDock
+              thaiText={thaiText}
+              englishText={englishText}
+              onThaiChange={setThaiText}
+              onEnglishChange={setEnglishText}
+              pilotWords={catalog.meta.pilot_words}
+              onSelectPreset={handleSelectPreset}
+              onShuffleVariants={handleShuffleVariants}
+              stroke={stroke}
+              onStrokeChange={setStroke}
+              flow={flow}
+              onFlowChange={setFlow}
+              turbulence={turbulence}
+              onTurbulenceChange={setTurbulence}
+              currentOn={currentOn}
+              onToggleCurrent={() => setCurrentOn((v) => !v)}
+              streamOn={streamOn}
+              onToggleStream={() => setStreamOn((v) => !v)}
+              regionFilter={regionFilter}
+              onRegionChange={(r) => {
+                setRegionFilter(r);
+                setVariantOverrides({});
+              }}
+              routeColor={routeColor}
+              terrainColor={terrainColor}
+              onRouteColorChange={setRouteColor}
+              onTerrainColorChange={setTerrainColor}
+              layerMode={layerMode}
+              onLayerModeChange={setLayerMode}
+              satelliteOpen={satelliteOpen}
+              onToggleSatellite={() => setSatelliteOpen((v) => !v)}
+              exportChoice={exportChoice}
+              onExportChoiceChange={handleExportChoiceChange}
+              onSaveExport={handleSaveExport}
+              isExporting={isExporting}
+              t={t}
+            />
+          }
+          t={t}
+        />
+
+        <DestinationsGallery
+          catalog={catalog}
+          routeColor={routeColor}
+          terrainColor={terrainColor}
+          onSelectDestination={handleSelectPreset}
+          t={t}
+        />
+
+        <GlyphAtlas
+          catalog={catalog}
+          routeColor={routeColor}
+          terrainColor={terrainColor}
+          onInspectSatellite={(entry, idx) => setModalEntry({ entry, idx })}
+          t={t}
+        />
+
+        <DesignSystemSection
+          routeColor={routeColor}
+          terrainColor={terrainColor}
+          onApplyPalette={handleApplyPalette}
+          t={t}
+        />
+      </main>
+
+      <Footer
+        routeColor={routeColor}
+        terrainColor={terrainColor}
+        onOpenLicense={() => {
+          setLicenseTriggeredBySvg(false);
+          setLicenseOpen(true);
+        }}
+        t={t}
+      />
+
+      <SatelliteModal
+        entry={modalEntry?.entry ?? null}
+        initialVariantIndex={modalEntry?.idx ?? 0}
+        routeColor={routeColor}
+        onClose={() => setModalEntry(null)}
+        t={t}
+      />
+
+      <LicenseModal
+        open={licenseOpen}
+        triggeredBySvg={licenseTriggeredBySvg}
+        routeColor={routeColor}
+        onClose={() => setLicenseOpen(false)}
+        onExportPngFallback={() => {
+          setExportChoice('png-1-1');
+          void runPngExport('png-1-1');
+        }}
+        t={t}
+      />
+    </div>
+  );
+}
+
+export default App;

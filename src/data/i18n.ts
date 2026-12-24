@@ -1,0 +1,361 @@
+export type UILang = 'en' | 'th';
+
+export interface UIStrings {
+  nav: {
+    studio: string;
+    destinations: string;
+    atlas: string;
+    system: string;
+    license: string;
+  };
+  dock: {
+    word: string;
+    preset: string;
+    thaiPlaceholder: string;
+    englishPlaceholder: string;
+    shuffle: string;
+    geometry: string;
+    stroke: string;
+    flow: string;
+    turbulence: string;
+    current: string;
+    stream: string;
+    region: string;
+    allShort: string;
+    northShort: string;
+    centralShort: string;
+    southShort: string;
+    color: string;
+    route: string;
+    terrain: string;
+    layer: string;
+    satellite: string;
+    export: string;
+    save: string;
+    svgLocked: string;
+  };
+  layerModes: {
+    interlaced: string;
+    overlay: string;
+    stacked: string;
+    thai: string;
+  };
+  studio: {
+    hoverHint: string;
+    clickCycleHint: string;
+    satelliteProofTitle: string;
+    trueNorth: string;
+    glyphOrientation: string;
+    skeletonOverlay: string;
+    openOsm: string;
+    matchScore: string;
+    length: string;
+    catalogPendingTitle: string;
+    catalogPendingBody: string;
+  };
+  gallery: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    loadInStudio: string;
+    points: string;
+    glyphs: string;
+  };
+  atlas: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    allRegions: string;
+    allCategories: string;
+    consonants: string;
+    vowelsMarks: string;
+    showReference: string;
+    satelliteProof: string;
+    variant: string;
+    emptyState: string;
+    north: string;
+    central: string;
+    south: string;
+  };
+  system: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    layersTitle: string;
+    anatomyTitle: string;
+    palettesTitle: string;
+    palettesHint: string;
+    apply: string;
+    copied: string;
+    typeScaleTitle: string;
+    methodologyTitle: string;
+    methodologyBody: string;
+    northDesc: string;
+    centralDesc: string;
+    southDesc: string;
+    layer1Title: string;
+    layer1Body: string;
+    layer2Title: string;
+    layer2Body: string;
+    layer3Title: string;
+    layer3Body: string;
+  };
+  license: {
+    title: string;
+    badge: string;
+    body: string;
+    svgNote: string;
+    commercialTitle: string;
+    commercialBody: string;
+    attributionTitle: string;
+    close: string;
+    continuePng: string;
+  };
+  footer: {
+    tagline: string;
+    rights: string;
+  };
+}
+
+export const I18N: Record<UILang, UIStrings> = {
+  en: {
+    nav: {
+      studio: 'Studio',
+      destinations: 'Destinations',
+      atlas: 'Atlas',
+      system: 'System',
+      license: 'License',
+    },
+    dock: {
+      word: 'WORD',
+      preset: 'Preset',
+      thaiPlaceholder: 'Thai word…',
+      englishPlaceholder: 'ENGLISH',
+      shuffle: 'Shuffle variants',
+      geometry: 'GEOMETRY',
+      stroke: 'STROKE',
+      flow: 'FLOW',
+      turbulence: 'TURB',
+      current: 'CURRENT',
+      stream: 'STREAM',
+      region: 'REGION',
+      allShort: 'ALL',
+      northShort: 'N',
+      centralShort: 'C',
+      southShort: 'S',
+      color: 'COLOR',
+      route: 'ROUTE',
+      terrain: 'TERRAIN',
+      layer: 'LAYER',
+      satellite: 'SATELLITE',
+      export: 'EXPORT',
+      save: 'SAVE',
+      svgLocked: 'SVG 🔒',
+    },
+    layerModes: {
+      interlaced: 'Interlaced',
+      overlay: 'Overlay',
+      stacked: 'Stacked',
+      thai: 'Thai',
+    },
+    studio: {
+      hoverHint: 'Hover any glyph for GPS telemetry · Click to cycle regional variant',
+      clickCycleHint: 'Click to cycle variant',
+      satelliteProofTitle: '1:1 Satellite Proof',
+      trueNorth: 'True North',
+      glyphOrientation: 'Glyph Axis',
+      skeletonOverlay: 'Ref Skeleton',
+      openOsm: 'OpenStreetMap',
+      matchScore: 'Match',
+      length: 'Span',
+      catalogPendingTitle: 'Awaiting OSM Glyph Catalog',
+      catalogPendingBody:
+        'src/data/glyphs.json currently contains 0 traced glyphs. Displaying loopless Thai reference preview until Wave 2 populates satellite-verified paths.',
+    },
+    gallery: {
+      eyebrow: '01 · PILOT DESTINATIONS',
+      title: 'Nine coordinates of Thailand',
+      subtitle:
+        'Every word is assembled live from real OpenStreetMap roads, rivers, khlongs, and coastlines — click any specimen to inspect and remix in the Studio.',
+      loadInStudio: 'Open in Studio',
+      points: 'pts',
+      glyphs: 'glyphs',
+    },
+    atlas: {
+      eyebrow: '02 · SPECIMEN ATLAS',
+      title: '32 satellite-traced Thai glyphs',
+      subtitle:
+        'Filter by geographic region or script category. Toggle the loopless reference skeleton to audit every glyph against its real-world geometry.',
+      allRegions: 'All Regions',
+      allCategories: 'All Glyphs',
+      consonants: 'Consonants',
+      vowelsMarks: 'Vowels & Marks',
+      showReference: 'Reference Skeleton',
+      satelliteProof: 'Satellite Proof',
+      variant: 'Variant',
+      emptyState: 'Glyph catalog is being generated. Traced specimens will appear here automatically.',
+      north: 'North',
+      central: 'Central',
+      south: 'South',
+    },
+    system: {
+      eyebrow: '03 · DESIGN SYSTEM & METHODOLOGY',
+      title: 'Cartography translated into letterforms',
+      subtitle:
+        'Strict 1:1 Web Mercator (EPSG:3857) projection without non-uniform distortion or mirroring. Every stroke retains the exact curvature of Thailand.',
+      layersTitle: 'Geographic Layer System',
+      anatomyTitle: 'Bilingual Interlacing Anatomy',
+      palettesTitle: 'Thailand Geographic Palettes',
+      palettesHint: 'Click any token to apply to the live Studio, or copy its HEX values.',
+      apply: 'Applied',
+      copied: 'Copied',
+      typeScaleTitle: 'Typography Scale',
+      methodologyTitle: 'Strict 1:1 Satellite-Fidelity Standard',
+      methodologyBody:
+        'Each glyph variant is selected by sliding along real OpenStreetMap road, river, khlong, and coastline centerlines, then rigidly rotated and uniformly scaled in EPSG:3857. Zero stretching, zero horizontal/vertical flipping, zero invented curves.',
+      northDesc: 'Highland switchbacks climbing mountain passes across Chiang Mai, Pai, and Nan.',
+      centralDesc: 'Meandering oxbows of the Chao Phraya and orthogonal historic khlong canals.',
+      southDesc: 'Andaman headlands, Songkhla dual-sea lagoons, and braided mangrove estuaries.',
+      layer1Title: 'Layer 01 · Thai GPS Movement',
+      layer1Body: 'Loopless Thai skeleton traced 1:1 from satellite-verified geographic segments.',
+      layer2Title: 'Layer 02 · Geometric English',
+      layer2Body: 'Space Grotesk uppercase interlaced across the Thai movement rhythm.',
+      layer3Title: 'Layer 03 · DMS Telemetry Ledger',
+      layer3Body: 'Martian Mono metadata anchoring every glyph to latitude, longitude, and span.',
+    },
+    license: {
+      title: 'PAI TYPE (ไป) — V1 License',
+      badge: 'FREE PERSONAL & NON-COMMERCIAL',
+      body: 'All Rights Reserved — Free for Personal & Non-Commercial Social Use. Commercial, Print, and Brand Licensing available on request.',
+      svgNote: 'Clean editable SVG vector masters are reserved for licensed commercial partners. Export high-resolution PNG compositions (up to 2160×2160) free for personal & social sharing.',
+      commercialTitle: 'Commercial, Print & Brand Licensing',
+      commercialBody:
+        'Custom destination commissions, print editions, wayfinding systems, and full vector SVG/OTF font files are licensed directly by request.',
+      attributionTitle: 'Geographic Data & Satellite Attribution',
+      close: 'Close',
+      continuePng: 'Export Free HD PNG',
+    },
+    footer: {
+      tagline: 'Thailand Movement Type Design System — traced 1:1 from real landscapes.',
+      rights: 'All Rights Reserved — Free for Personal & Non-Commercial Social Use.',
+    },
+  },
+  th: {
+    nav: {
+      studio: 'สตูดิโอ',
+      destinations: 'ปลายทาง',
+      atlas: 'แอตลาส',
+      system: 'ระบบ',
+      license: 'ลิขสิทธิ์',
+    },
+    dock: {
+      word: 'คำ',
+      preset: 'คำตัวอย่าง',
+      thaiPlaceholder: 'พิมพ์ภาษาไทย…',
+      englishPlaceholder: 'ENGLISH',
+      shuffle: 'สุ่มสายทาง',
+      geometry: 'เรขาคณิต',
+      stroke: 'เส้น',
+      flow: 'ความลื่น',
+      turbulence: 'ความสั่น',
+      current: 'กระแส',
+      stream: 'สายธาร',
+      region: 'ภูมิภาค',
+      allShort: 'ทั้งหมด',
+      northShort: 'เหนือ',
+      centralShort: 'กลาง',
+      southShort: 'ใต้',
+      color: 'สี',
+      route: 'เส้นทาง',
+      terrain: 'ภูมิประเทศ',
+      layer: 'เลเยอร์',
+      satellite: 'ดาวเทียม',
+      export: 'ส่งออก',
+      save: 'บันทึก',
+      svgLocked: 'SVG 🔒',
+    },
+    layerModes: {
+      interlaced: 'สานสลับ',
+      overlay: 'ซ้อนทับ',
+      stacked: 'แยกชั้น',
+      thai: 'ไทย',
+    },
+    studio: {
+      hoverHint: 'ชี้ตัวอักษรเพื่อดูพิกัด GPS · คลิกเพื่อสลับเส้นทางภูมิภาค',
+      clickCycleHint: 'คลิกเพื่อสลับเส้นทาง',
+      satelliteProofTitle: 'พิสูจน์ดาวเทียม 1:1',
+      trueNorth: 'ทิศเหนือจริง',
+      glyphOrientation: 'แกนตัวอักษร',
+      skeletonOverlay: 'โครงอ้างอิง',
+      openOsm: 'OpenStreetMap',
+      matchScore: 'ความแม่นยำ',
+      length: 'ระยะทาง',
+      catalogPendingTitle: 'รอข้อมูลแผนที่อักขระ OSM',
+      catalogPendingBody:
+        'src/data/glyphs.json ยังไม่มีข้อมูลเส้นทางที่สกัดแล้ว แสดงตัวอักษรไทยไร้หัวอ้างอิงชั่วคราว',
+    },
+    gallery: {
+      eyebrow: '01 · ปลายทางนำร่อง',
+      title: 'เก้าพิกัดแห่งประเทศไทย',
+      subtitle: 'ทุกคำประกอบสดจากถนน แม่น้ำ คลอง และชายฝั่งจริงจาก OpenStreetMap คลิกเพื่อเปิดทดลองในสตูดิโอ',
+      loadInStudio: 'เปิดในสตูดิโอ',
+      points: 'จุด',
+      glyphs: 'ตัวอักษร',
+    },
+    atlas: {
+      eyebrow: '02 · แอตลาสอักขระ',
+      title: '32 อักขระไทยจากพิกัดดาวเทียม',
+      subtitle: 'กรองตามภูมิภาคหรือหมวดอักขระ เปิดโครงอ้างอิงไร้หัวเพื่อตรวจสอบความตรงกับภูมิประเทศจริง',
+      allRegions: 'ทุกภูมิภาค',
+      allCategories: 'ทั้งหมด',
+      consonants: 'พยัญชนะ',
+      vowelsMarks: 'สระและวรรณยุกต์',
+      showReference: 'โครงอ้างอิง',
+      satelliteProof: 'พิสูจน์ดาวเทียม',
+      variant: 'สายทาง',
+      emptyState: 'กำลังสร้างข้อมูลอักขระ ข้อมูลจะปรากฏโดยอัตโนมัติ',
+      north: 'เหนือ',
+      central: 'กลาง',
+      south: 'ใต้',
+    },
+    system: {
+      eyebrow: '03 · ระบบการออกแบบและวิธีการ',
+      title: 'แผนที่ที่แปลเป็นรูปอักขระ',
+      subtitle: 'ใช้การฉายแผนที่ EPSG:3857 แบบ 1:1 ไม่บิดเบือน ไม่กลับด้าน คงเส้นโค้งจริงของประเทศไทย',
+      layersTitle: 'ระบบ 3 ชั้นภูมิประเทศ',
+      anatomyTitle: 'โครงสร้างการสานอักษรสองภาษา',
+      palettesTitle: 'ชุดสีภูมิประเทศประเทศไทย',
+      palettesHint: 'คลิกเพื่อนำไปใช้ในสตูดิโอ หรือคัดลอกรหัส HEX',
+      apply: 'ใช้งานแล้ว',
+      copied: 'คัดลอกแล้ว',
+      typeScaleTitle: 'ลำดับขนาดอักษร',
+      methodologyTitle: 'มาตรฐานความแม่นยำดาวเทียม 1:1',
+      methodologyBody:
+        'ทุกรูปแบบอักขระถูกสกัดจากเส้นกึ่งกลางถนน แม่น้ำ คลอง และชายฝั่งจริงจาก OpenStreetMap หมุนและย่อขยายอย่างสม่ำเสมอในระบบ EPSG:3857',
+      northDesc: 'โค้งเขาสูงและทางขึ้นดอยในเชียงใหม่ ปาย และน่าน',
+      centralDesc: 'คุ้งน้ำเจ้าพระยาและโครงข่ายคลองประวัติศาสตร์',
+      southDesc: 'แหลมอันดามัน ทะเลสาบสงขลา และป่าชายเลนตรัง',
+      layer1Title: 'ชั้น 01 · เส้นทาง GPS ภาษาไทย',
+      layer1Body: 'อักษรไทยไร้หัวที่ถอดจากเส้นทางจริง 1:1',
+      layer2Title: 'ชั้น 02 · ภาษาอังกฤษเรขาคณิต',
+      layer2Body: 'Space Grotesk พิมพ์ใหญ่ที่สานรับจังหวะการเคลื่อนที่ของอักษรไทย',
+      layer3Title: 'ชั้น 03 · ตารางพิกัด DMS',
+      layer3Body: 'ข้อมูล Martian Mono ระบุละติจูด ลองจิจูด และระยะทางของแต่ละอักขระ',
+    },
+    license: {
+      title: 'PAI TYPE (ไป) — สัญญาอนุญาต V1',
+      badge: 'ฟรีสำหรับใช้งานส่วนตัวและไม่เชิงพาณิชย์',
+      body: 'All Rights Reserved — Free for Personal & Non-Commercial Social Use. Commercial, Print, and Brand Licensing available on request.',
+      svgNote: 'ไฟล์เวกเตอร์ SVG สงวนไว้สำหรับการใช้งานเชิงพาณิชย์ที่ได้รับอนุญาต ส่งออก PNG ความละเอียดสูงได้ฟรีสำหรับการใช้งานส่วนตัว',
+      commercialTitle: 'การใช้งานเชิงพาณิชย์ สิ่งพิมพ์ และแบรนด์',
+      commercialBody: 'ติดต่อขอรับสิทธิ์สำหรับงานสั่งทำพิเศษ สิ่งพิมพ์ ป้ายนำทาง และไฟล์ฟอนต์เต็มรูปแบบ',
+      attributionTitle: 'การอ้างอิงข้อมูลแผนที่และภาพดาวเทียม',
+      close: 'ปิด',
+      continuePng: 'ส่งออก PNG ฟรี',
+    },
+    footer: {
+      tagline: 'ระบบออกแบบตัวอักษรแห่งการเคลื่อนที่ของประเทศไทย — ถอดแบบ 1:1 จากภูมิประเทศจริง',
+      rights: 'All Rights Reserved — Free for Personal & Non-Commercial Social Use.',
+    },
+  },
+};

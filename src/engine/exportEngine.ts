@@ -1,0 +1,346 @@
+import type { GlyphCatalog } from '../types/glyph';
+import { hexToRgba, isLightHex } from '../data/palettes';
+import { layoutThaiWord, type LayerMode, type PlacedGlyph, type RegionFilter } from './thaiLayout';
+
+export type ExportFormat = 'png-1-1' | 'png-9-16' | 'png-4-5';
+
+export interface ExportSpec {
+  id: ExportFormat;
+  label: string;
+  width: number;
+  height: number;
+  ratio: string;
+}
+
+export const EXPORT_SPECS: Record<ExportFormat, ExportSpec> = {
+  'png-1-1': { id: 'png-1-1', label: 'PNG 1:1', width: 2160, height: 2160, ratio: '1:1' },
+  'png-9-16': { id: 'png-9-16', label: 'PNG 9:16', width: 1440, height: 2560, ratio: '9:16' },
+  'png-4-5': { id: 'png-4-5', label: 'PNG 4:5', width: 1800, height: 2250, ratio: '4:5' },
+};
+
+export interface ExportParams {
+  format: ExportFormat;
+  thaiText: string;
+  englishText: string;
+  catalog: GlyphCatalog;
+  terrain: string;
+  route: string;
+  stroke: number;
+  flow: number;
+  turbulence: number;
+  stream: boolean;
+  regionFilter: RegionFilter;
+  variantOverrides: Record<string, number>;
+  layerMode: LayerMode;
+}
+
+function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number, strokeRgba: string) {
+  ctx.save();
+  ctx.strokeStyle = strokeRgba;
+  ctx.lineWidth = 1.5;
+
+  const step = Math.round(Math.min(w, h) / 10);
+  for (let x = step; x < w; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = step; y < h; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCornerTicks(ctx: CanvasRenderingContext2D, w: number, h: number, color: string) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  const pad = Math.round(w * 0.045);
+  const len = 28;
+
+  const corners = [
+    [pad, pad, 1, 1],
+    [w - pad, pad, -1, 1],
+    [pad, h - pad, 1, -1],
+    [w - pad, h - pad, -1, -1],
+  ];
+  for (const [cx, cy, dx, dy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + dy * len);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + dx * len, cy);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function uniqueTelemetryGlyphs(glyphs: PlacedGlyph[]): PlacedGlyph[] {
+  const seen = new Set<string>();
+  const out: PlacedGlyph[] = [];
+  for (const g of glyphs) {
+    const key = `${g.char}-${g.variantIndex}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(g);
+    }
+  }
+  return out;
+}
+
+/**
+ * Generates and triggers download of an HD PNG poster combining:
+ * - Layer 1: Thai GPS movement strokes
+ * - Layer 2: Interlaced Space Grotesk English wordmark
+ * - Layer 3: Automatic Martian Mono DMS telemetry ledger + OSM/Esri credits
+ */
+export async function exportCompositionPng(params: ExportParams): Promise<void> {
+  const spec = EXPORT_SPECS[params.format];
+  const { width: w, height: h } = spec;
+
+  if (document.fonts && document.fonts.ready) {
+    await document.fonts.ready;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not initialize 2D canvas context');
+  }
+
+  const lightTerrain = isLightHex(params.terrain);
+  const fgText = lightTerrain ? '#141816' : '#F4F5F0';
+  const gridColor = hexToRgba(params.route, lightTerrain ? 0.1 : 0.08);
+  const mutedColor = hexToRgba(fgText, 0.56);
+
+  // 1. Background terrain
+  ctx.fillStyle = params.terrain;
+  ctx.fillRect(0, 0, w, h);
+  drawGrid(ctx, w, h, gridColor);
+  drawCornerTicks(ctx, w, h, hexToRgba(params.route, 0.45));
+
+  const pad = Math.round(w * 0.06);
+  const headerY = Math.round(h * 0.068);
+
+  // Top metadata header
+  ctx.save();
+  ctx.fillStyle = params.route;
+  ctx.font = `600 ${Math.round(w * 0.017)}px "Space Grotesk", sans-serif`;
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PAI TYPE  ·  ไป', pad, headerY);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = mutedColor;
+  ctx.font = `400 ${Math.round(w * 0.0115)}px "Martian Mono", monospace`;
+  const modeTag = params.regionFilter === 'All' ? 'THAILAND 1:1' : `${params.regionFilter.toUpperCase()} REGION`;
+  ctx.fillText(`${modeTag}  ·  ${spec.ratio}`, w - pad, headerY);
+  ctx.restore();
+
+  // Compute Thai layout
+  const layout = layoutThaiWord(params.thaiText, params.catalog, {
+    flow: params.flow,
+    turbulence: params.turbulence,
+    regionFilter: params.regionFilter,
+    variantOverrides: params.variantOverrides,
+    includeStreams: params.stream,
+  });
+
+  // Composition stage area (reserving bottom room for Layer 3 telemetry ledger)
+  const stageTop = Math.round(h * 0.14);
+  const ledgerHeight = Math.round(h * (params.format === 'png-9-16' ? 0.25 : 0.23));
+  const stageBottom = h - ledgerHeight - Math.round(h * 0.03);
+  const stageH = stageBottom - stageTop;
+  const stageW = w - pad * 2;
+  const stageCenterX = w / 2;
+  const stageCenterY = stageTop + stageH * (params.layerMode === 'stacked' ? 0.43 : 0.5);
+
+  // Compute uniform scale to fit layout cleanly with generous negative space
+  const vb = layout.contentBounds;
+  const targetMaxW = stageW * 0.86;
+  const targetMaxH = stageH * 0.62;
+  const scale = Math.min(targetMaxW / Math.max(80, vb.width), targetMaxH / Math.max(60, vb.height));
+  const tx = stageCenterX - (vb.x + vb.width / 2) * scale;
+  const ty = stageCenterY - (vb.y + vb.height / 2) * scale;
+
+  const drawEnglishLayer = (yCenter: number, alpha: number, fontSizeFactor: number) => {
+    const en = params.englishText.trim().toUpperCase();
+    if (!en) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fgText;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const maxEnW = w * 0.84;
+    let fontSize = Math.round(Math.min(w * fontSizeFactor, stageH * 0.22));
+    ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
+    const measured = ctx.measureText(en).width;
+    if (measured > maxEnW) {
+      fontSize = Math.max(36, Math.floor((fontSize * maxEnW) / measured));
+      ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
+    }
+    ctx.fillText(en, w / 2, yCenter);
+    ctx.restore();
+  };
+
+  // Layer 2 (behind when interlaced or overlay)
+  if (params.layerMode === 'interlaced' || params.layerMode === 'overlay') {
+    drawEnglishLayer(stageCenterY, params.layerMode === 'interlaced' ? 0.92 : 0.22, 0.13);
+  }
+
+  // Layer 1: Thai GPS movement strokes
+  ctx.save();
+  ctx.translate(tx, ty);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = params.route;
+  ctx.lineWidth = Math.max(2.2, params.stroke * 0.44);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (layout.streams) {
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = Math.max(1.2, params.stroke * 0.16);
+    const pEntry = new Path2D(layout.streams.entryD);
+    const pExit = new Path2D(layout.streams.exitD);
+    ctx.stroke(pEntry);
+    ctx.stroke(pExit);
+    ctx.restore();
+  }
+
+  if (layout.glyphs.length > 0) {
+    for (const g of layout.glyphs) {
+      if (g.pathD) {
+        const path = new Path2D(g.pathD);
+        ctx.stroke(path);
+      }
+    }
+  }
+  ctx.restore();
+
+  // Fallback Thai typography if catalog is not yet populated
+  if (layout.glyphs.length === 0 && params.thaiText.trim()) {
+    ctx.save();
+    ctx.fillStyle = params.route;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fontSize = Math.round(Math.min(w * 0.24, stageH * 0.42));
+    ctx.font = `500 ${fontSize}px "Noto Sans Thai", sans-serif`;
+    ctx.fillText(params.thaiText, w / 2, stageCenterY);
+    ctx.restore();
+  }
+
+  // If stacked, place English cleanly below Thai
+  if (params.layerMode === 'stacked') {
+    drawEnglishLayer(stageCenterY + Math.min(stageH * 0.34, 290), 0.96, 0.088);
+  }
+
+  // If interlaced, draw crisp foreground stroke pass of English at 16% with outline cut feel
+  if (params.layerMode === 'interlaced' && params.englishText.trim()) {
+    const en = params.englishText.trim().toUpperCase();
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const maxEnW = w * 0.84;
+    let fontSize = Math.round(Math.min(w * 0.13, stageH * 0.22));
+    ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
+    const measured = ctx.measureText(en).width;
+    if (measured > maxEnW) {
+      fontSize = Math.max(36, Math.floor((fontSize * maxEnW) / measured));
+      ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
+    }
+    ctx.strokeStyle = hexToRgba(fgText, 0.42);
+    ctx.lineWidth = Math.max(2, fontSize * 0.015);
+    ctx.strokeText(en, w / 2, stageCenterY);
+    ctx.restore();
+  }
+
+  // Layer 3: Automatic GPS Telemetry Ledger
+  const ledgerTop = h - ledgerHeight;
+  ctx.save();
+  ctx.strokeStyle = hexToRgba(params.route, 0.28);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(pad, ledgerTop);
+  ctx.lineTo(w - pad, ledgerTop);
+  ctx.stroke();
+
+  const items = uniqueTelemetryGlyphs(layout.glyphs).slice(0, params.format === 'png-9-16' ? 8 : 9);
+  const cols = params.format === 'png-9-16' ? 2 : 3;
+  const colW = (w - pad * 2) / cols;
+  const rowH = Math.round(h * 0.044);
+
+  const labelSize = Math.round(w * 0.0115);
+  const metaSize = Math.round(w * 0.0098);
+
+  items.forEach((g, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const ix = pad + col * colW;
+    const iy = ledgerTop + Math.round(h * 0.036) + row * rowH;
+
+    ctx.fillStyle = params.route;
+    ctx.font = `500 ${labelSize}px "Martian Mono", monospace`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(`[${g.char}-${g.variantIndex}] ${g.variant.feature_name}`, ix, iy, colW - 28);
+
+    ctx.fillStyle = mutedColor;
+    ctx.font = `400 ${metaSize}px "Martian Mono", monospace`;
+    ctx.fillText(
+      `${g.variant.dms_lat}  ${g.variant.dms_lng}  ·  ${g.variant.length_km.toFixed(1)} km`,
+      ix,
+      iy + labelSize + 8,
+      colW - 28,
+    );
+  });
+
+  if (items.length === 0) {
+    ctx.fillStyle = mutedColor;
+    ctx.font = `400 ${metaSize}px "Martian Mono", monospace`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(
+      'THAILAND MOVEMENT TYPE  ·  SATELLITE-VERIFIED EPSG:3857  ·  OSM ODbL',
+      pad,
+      ledgerTop + Math.round(h * 0.04),
+    );
+  }
+
+  // Bottom attribution strip
+  const creditY = h - Math.round(h * 0.032);
+  ctx.fillStyle = mutedColor;
+  ctx.font = `400 ${Math.round(w * 0.0095)}px "Martian Mono", monospace`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(
+    `${params.catalog.meta.osm_attribution}  ·  ${params.catalog.meta.satellite_attribution}`,
+    pad,
+    creditY,
+  );
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = params.route;
+  ctx.fillText('FREE PERSONAL & SOCIAL USE  ·  PAI TYPE V1', w - pad, creditY);
+  ctx.restore();
+
+  // Trigger download
+  const slug = (params.englishText || 'specimen')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'specimen';
+
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('PNG encoding failed');
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `pai-type-${slug}-${spec.ratio.replace(':', 'x')}.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
