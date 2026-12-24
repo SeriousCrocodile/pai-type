@@ -19,7 +19,6 @@ export interface UIStrings {
     flow: string;
     turbulence: string;
     current: string;
-    stream: string;
     region: string;
     allShort: string;
     northShort: string;
@@ -137,7 +136,6 @@ export const I18N: Record<UILang, UIStrings> = {
       flow: 'FLOW',
       turbulence: 'TURB',
       current: 'CURRENT',
-      stream: 'STREAM',
       region: 'REGION',
       allShort: 'ALL',
       northShort: 'N',
@@ -259,7 +257,6 @@ export const I18N: Record<UILang, UIStrings> = {
       flow: 'ความลื่น',
       turbulence: 'ความสั่น',
       current: 'กระแส',
-      stream: 'สายธาร',
       region: 'ภูมิภาค',
       allShort: 'ทั้งหมด',
       northShort: 'เหนือ',

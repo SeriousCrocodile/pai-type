@@ -34,7 +34,6 @@ export function App() {
   const [flow, setFlow] = useState<number>(15);
   const [turbulence, setTurbulence] = useState<number>(0);
   const [currentOn, setCurrentOn] = useState<boolean>(false);
-  const [streamOn, setStreamOn] = useState<boolean>(true);
   const [regionFilter, setRegionFilter] = useState<RegionFilter>('All');
   const [layerMode, setLayerMode] = useState<LayerMode>('interlaced');
   const [variantOverrides, setVariantOverrides] = useState<Record<string, number>>({});
@@ -106,7 +105,6 @@ export function App() {
           stroke,
           flow,
           turbulence,
-          stream: streamOn,
           regionFilter,
           variantOverrides,
           layerMode,
@@ -125,7 +123,6 @@ export function App() {
       stroke,
       flow,
       turbulence,
-      streamOn,
       regionFilter,
       variantOverrides,
       layerMode,
@@ -174,7 +171,6 @@ export function App() {
           flow={flow}
           turbulence={turbulence}
           currentOn={currentOn}
-          streamOn={streamOn}
           regionFilter={regionFilter}
           variantOverrides={variantOverrides}
           layerMode={layerMode}
@@ -202,8 +198,6 @@ export function App() {
               onTurbulenceChange={setTurbulence}
               currentOn={currentOn}
               onToggleCurrent={() => setCurrentOn((v) => !v)}
-              streamOn={streamOn}
-              onToggleStream={() => setStreamOn((v) => !v)}
               regionFilter={regionFilter}
               onRegionChange={(r) => {
                 setRegionFilter(r);

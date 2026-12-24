@@ -21,7 +21,6 @@ interface TypeStudioProps {
   flow: number;
   turbulence: number;
   currentOn: boolean;
-  streamOn: boolean;
   regionFilter: RegionFilter;
   variantOverrides: Record<string, number>;
   layerMode: LayerMode;
@@ -46,7 +45,6 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
   flow,
   turbulence,
   currentOn,
-  streamOn,
   regionFilter,
   variantOverrides,
   layerMode,
@@ -70,10 +68,8 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
         regionFilter,
         variantOverrides,
         seed: shuffleSeed,
-        includeStreams: streamOn,
-        streamExtension: 980,
       }),
-    [thaiText, catalog, flow, turbulence, regionFilter, variantOverrides, shuffleSeed, streamOn],
+    [thaiText, catalog, flow, turbulence, regionFilter, variantOverrides, shuffleSeed],
   );
 
   const hoveredGlyph = useMemo(
@@ -94,15 +90,7 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
   const fgText = lightTerrain ? '#141816' : '#F4F5F0';
   const catalogEmpty = Object.keys(catalog.glyphs).length === 0;
 
-  // Dynamic font sizing for English interlaced layer
   const enTrimmed = englishText.trim().toUpperCase();
-  const enFontSize = useMemo(() => {
-    const len = Math.max(3, enTrimmed.length);
-    if (len <= 4) return 'clamp(4.4rem, 15vw, 13.5rem)';
-    if (len <= 8) return 'clamp(3.2rem, 11vw, 9.6rem)';
-    if (len <= 12) return 'clamp(2.4rem, 7.6vw, 6.8rem)';
-    return 'clamp(1.8rem, 5.2vw, 4.6rem)';
-  }, [enTrimmed]);
 
   // Dynamic Thai fallback sizing when glyphs.json is empty
   const thaiFallbackSize = useMemo(() => {
@@ -112,7 +100,42 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
     return 'clamp(3rem, 8.5vw, 7rem)';
   }, [thaiText]);
 
-  const { viewBox } = layout;
+  const { viewBox, contentBounds } = layout;
+
+  // Unified SVG English metrics for true physical OVER/UNDER interlacing
+  const enCenterX = contentBounds.x + contentBounds.width / 2;
+  const enCenterY = layout.englishBandY;
+  const enMetrics = useMemo(() => {
+    if (!enTrimmed) return { fontSize: 44, estWidth: 0 };
+    const base = 44;
+    const estBase = enTrimmed.length * base * 0.72;
+    const maxAllowed = Math.max(contentBounds.width * 1.15, 220);
+    const fontSize =
+      estBase > maxAllowed ? Math.max(22, Math.min(46, (maxAllowed / estBase) * base)) : Math.min(46, base);
+    return {
+      fontSize,
+      estWidth: enTrimmed.length * fontSize * 0.72,
+    };
+  }, [enTrimmed, contentBounds.width]);
+
+  // Expand SVG viewBox horizontally if English wordmark is wider than short Thai words (e.g. ไป + PAI / GO)
+  const effectiveViewBox = useMemo(() => {
+    if (!enTrimmed || (layerMode !== 'interlaced' && layerMode !== 'overlay')) {
+      return viewBox;
+    }
+    const minW = Math.max(viewBox.width, enMetrics.estWidth + 64);
+    if (minW <= viewBox.width) return viewBox;
+    return {
+      x: enCenterX - minW / 2,
+      y: viewBox.y,
+      width: minW,
+      height: viewBox.height,
+    };
+  }, [viewBox, enTrimmed, layerMode, enMetrics.estWidth, enCenterX]);
+
+  const strokeScaled = Math.max(2.2, stroke * 0.42);
+  const labelSize = Math.max(4.6, Math.min(7.2, effectiveViewBox.height * 0.036));
+  const subLabelSize = Math.max(4.1, Math.min(6.4, effectiveViewBox.height * 0.031));
 
   return (
     <section
@@ -152,87 +175,148 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
             layerMode === 'stacked' ? 'gap-4' : ''
           }`}
         >
-          {/* Layer 2: Interlaced / Overlay English wordmark (background pass) */}
-          {enTrimmed && (layerMode === 'interlaced' || layerMode === 'overlay') && (
-            <div
-              className="pointer-events-none absolute inset-0 flex select-none items-center justify-center text-center font-display font-bold tracking-[0.12em]"
-              style={{
-                fontSize: enFontSize,
-                lineHeight: 0.92,
-                color: fgText,
-                opacity: layerMode === 'interlaced' ? (lightTerrain ? 0.92 : 0.9) : 0.16,
-              }}
-              aria-hidden="true"
-            >
-              {enTrimmed}
-            </div>
-          )}
-
-          {/* Layer 1: Thai GPS Movement SVG canvas */}
+          {/* Layer 1–4 unified SVG canvas (true OVER/UNDER bilingual interlacing) */}
           {layout.glyphs.length > 0 ? (
             <svg
-              viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
+              viewBox={`${effectiveViewBox.x} ${effectiveViewBox.y} ${effectiveViewBox.width} ${effectiveViewBox.height}`}
               className="relative z-10 w-full max-h-[62vh] overflow-visible"
               style={{ minHeight: '220px' }}
               role="img"
               aria-label={`PAI TYPE composition for ${thaiText}`}
             >
-              {/* Seamless stream entry / exit extensions */}
-              {layout.streams && (
-                <g opacity={0.55}>
-                  <path
-                    d={layout.streams.entryD}
-                    fill="none"
-                    stroke={routeColor}
-                    strokeWidth={Math.max(1.2, stroke * 0.16)}
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d={layout.streams.exitD}
-                    fill="none"
-                    stroke={routeColor}
-                    strokeWidth={Math.max(1.2, stroke * 0.16)}
-                    strokeLinecap="round"
-                  />
-                  {currentOn && (
-                    <>
+              {/* Overlay mode places faint English BEHIND all Thai strokes */}
+              {enTrimmed && layerMode === 'overlay' && (
+                <text
+                  x={enCenterX}
+                  y={enCenterY}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={fgText}
+                  fillOpacity={0.18}
+                  style={{
+                    fontFamily: '"Space Grotesk", sans-serif',
+                    fontWeight: 700,
+                    fontSize: `${enMetrics.fontSize}px`,
+                    letterSpacing: '0.09em',
+                    userSelect: 'none',
+                  }}
+                >
+                  {enTrimmed}
+                </text>
+              )}
+
+              {/* Layer 1: Full Under-Layer Thai GPS strokes */}
+              <g className="pointer-events-none">
+                {layout.glyphs.map((g) => {
+                  const isHovered = hoveredKey === g.key;
+                  return (
+                    <React.Fragment key={`under-${g.key}`}>
                       <path
-                        d={layout.streams.entryD}
+                        d={g.pathD}
                         fill="none"
-                        stroke={fgText}
-                        strokeWidth={Math.max(0.8, stroke * 0.09)}
+                        stroke={routeColor}
+                        strokeWidth={isHovered ? strokeScaled + 1.0 : strokeScaled}
                         strokeLinecap="round"
-                        strokeDasharray="10 18"
-                        className="pai-current-stream"
-                        opacity={0.75}
+                        strokeLinejoin="round"
+                        className="transition-[stroke-width] duration-150"
                       />
-                      <path
-                        d={layout.streams.exitD}
-                        fill="none"
-                        stroke={fgText}
-                        strokeWidth={Math.max(0.8, stroke * 0.09)}
-                        strokeLinecap="round"
-                        strokeDasharray="10 18"
-                        className="pai-current-stream"
-                        opacity={0.75}
-                      />
-                    </>
-                  )}
+                      {currentOn && (
+                        <path
+                          d={g.pathD}
+                          fill="none"
+                          stroke={fgText}
+                          strokeWidth={Math.max(1.0, strokeScaled * 0.32)}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeDasharray="10 18"
+                          className="pai-current-anim"
+                          opacity={0.85}
+                        />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </g>
+
+              {/* Layer 2: Interlaced English wordmark (passes IN FRONT of under-layer Thai with crisp knockout halo) */}
+              {enTrimmed && layerMode === 'interlaced' && (
+                <text
+                  x={enCenterX}
+                  y={enCenterY}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={fgText}
+                  fillOpacity={0.94}
+                  stroke={terrainColor}
+                  strokeWidth={Math.max(2.0, strokeScaled * 0.45)}
+                  strokeLinejoin="round"
+                  style={{
+                    fontFamily: '"Space Grotesk", sans-serif',
+                    fontWeight: 700,
+                    fontSize: `${enMetrics.fontSize}px`,
+                    letterSpacing: '0.09em',
+                    paintOrder: 'stroke fill',
+                    userSelect: 'none',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  {enTrimmed}
+                </text>
+              )}
+
+              {/* Layer 3: Foreground Over-Layer Thai segments (weave cleanly IN FRONT of English letters) */}
+              {layerMode === 'interlaced' && (
+                <g className="pointer-events-none">
+                  {layout.glyphs.map((g) => {
+                    const isHovered = hoveredKey === g.key;
+                    return g.overPassPaths.map((subD, si) => (
+                      <React.Fragment key={`over-${g.key}-${si}`}>
+                        <path
+                          d={subD}
+                          fill="none"
+                          stroke={terrainColor}
+                          strokeWidth={strokeScaled + 3.0}
+                          strokeLinecap="butt"
+                          strokeLinejoin="round"
+                          opacity={0.96}
+                        />
+                        <path
+                          d={subD}
+                          fill="none"
+                          stroke={routeColor}
+                          strokeWidth={isHovered ? strokeScaled + 1.0 : strokeScaled}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="transition-[stroke-width] duration-150"
+                        />
+                        {currentOn && (
+                          <path
+                            d={subD}
+                            fill="none"
+                            stroke={fgText}
+                            strokeWidth={Math.max(1.0, strokeScaled * 0.32)}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeDasharray="10 18"
+                            className="pai-current-anim"
+                            opacity={0.85}
+                          />
+                        )}
+                      </React.Fragment>
+                    ));
+                  })}
                 </g>
               )}
 
-              {/* Glyphs */}
+              {/* Layer 4: Interactive Hitboxes & Hover GPS Reticles on top of everything */}
               {layout.glyphs.map((g) => {
                 const isHovered = hoveredKey === g.key;
                 const isSelected = selectedGlyphKey === g.key && satelliteOpen;
                 const pad = Math.max(5, stroke * 0.45);
-                const strokeScaled = Math.max(2.2, stroke * 0.42);
-                const labelSize = Math.max(4.6, Math.min(7.2, viewBox.height * 0.036));
-                const subLabelSize = Math.max(4.1, Math.min(6.4, viewBox.height * 0.031));
 
                 return (
                   <g
-                    key={g.key}
+                    key={`hit-${g.key}`}
                     className="cursor-pointer"
                     onMouseEnter={() => {
                       setHoveredKey(g.key);
@@ -244,7 +328,6 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                       onCycleGlyphVariant(g);
                     }}
                   >
-                    {/* Generous invisible hit area */}
                     <rect
                       x={g.bbox.x - pad}
                       y={g.bbox.y - pad}
@@ -253,46 +336,6 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                       fill="transparent"
                     />
 
-                    {/* Subtle terrain halo when interlaced so Thai cuts cleanly across English */}
-                    {layerMode === 'interlaced' && (
-                      <path
-                        d={g.pathD}
-                        fill="none"
-                        stroke={terrainColor}
-                        strokeWidth={strokeScaled + 3.4}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        opacity={0.7}
-                      />
-                    )}
-
-                    {/* Main GPS movement stroke */}
-                    <path
-                      d={g.pathD}
-                      fill="none"
-                      stroke={routeColor}
-                      strokeWidth={isHovered ? strokeScaled + 1.0 : strokeScaled}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="transition-[stroke-width] duration-150"
-                    />
-
-                    {/* Animated current pulse along real path */}
-                    {currentOn && (
-                      <path
-                        d={g.pathD}
-                        fill="none"
-                        stroke={fgText}
-                        strokeWidth={Math.max(1.0, strokeScaled * 0.32)}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeDasharray="10 18"
-                        className="pai-current-anim pointer-events-none"
-                        opacity={0.85}
-                      />
-                    )}
-
-                    {/* Igaratipo signature hover GPS reticle */}
                     {(isHovered || isSelected) && (
                       <g className="pai-reticle pointer-events-none">
                         <rect
@@ -305,7 +348,6 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                           stroke={routeColor}
                           strokeWidth={0.95}
                         />
-                        {/* Top-left Martian Mono coordinate readout */}
                         <text
                           x={g.bbox.x - pad}
                           y={g.bbox.y - pad - 4}
@@ -318,7 +360,6 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                         >
                           {`[${g.char}-${g.variantIndex}] ${g.variant.dms_lat} ${g.variant.dms_lng} · ${g.variant.length_km.toFixed(1)} km`}
                         </text>
-                        {/* Bottom-left feature & province readout */}
                         <text
                           x={g.bbox.x - pad}
                           y={g.bbox.y + g.bbox.height + pad + subLabelSize + 2.5}
@@ -358,22 +399,6 @@ export const TypeStudio: React.FC<TypeStudioProps> = ({
                   {t.studio.catalogPendingBody}
                 </div>
               )}
-            </div>
-          )}
-
-          {/* Interlaced foreground hairline outline pass so English subtly weaves in front */}
-          {enTrimmed && layerMode === 'interlaced' && layout.glyphs.length > 0 && (
-            <div
-              className="pointer-events-none absolute inset-0 z-20 flex select-none items-center justify-center text-center font-display font-bold tracking-[0.12em]"
-              style={{
-                fontSize: enFontSize,
-                lineHeight: 0.92,
-                color: 'transparent',
-                WebkitTextStroke: `1.2px ${hexToRgba(fgText, 0.55)}`,
-              }}
-              aria-hidden="true"
-            >
-              {enTrimmed}
             </div>
           )}
 

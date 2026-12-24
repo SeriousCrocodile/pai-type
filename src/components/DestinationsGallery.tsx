@@ -57,7 +57,6 @@ export const DestinationsGallery: React.FC<DestinationsGalleryProps> = ({
               turbulence: 0,
               regionFilter: pw.region === 'All' ? 'All' : pw.region,
               variantOverrides: {},
-              includeStreams: false,
             });
             const hasGlyphs = layout.glyphs.length > 0;
 

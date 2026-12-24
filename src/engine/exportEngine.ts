@@ -28,7 +28,6 @@ export interface ExportParams {
   stroke: number;
   flow: number;
   turbulence: number;
-  stream: boolean;
   regionFilter: RegionFilter;
   variantOverrides: Record<string, number>;
   layerMode: LayerMode;
@@ -147,7 +146,6 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
     turbulence: params.turbulence,
     regionFilter: params.regionFilter,
     variantOverrides: params.variantOverrides,
-    includeStreams: params.stream,
   });
 
   // Composition stage area (reserving bottom room for Layer 3 telemetry ledger)
@@ -159,17 +157,32 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
   const stageCenterX = w / 2;
   const stageCenterY = stageTop + stageH * (params.layerMode === 'stacked' ? 0.43 : 0.5);
 
-  // Compute uniform scale to fit layout cleanly with generous negative space
   const vb = layout.contentBounds;
+  const enTrimmed = params.englishText.trim().toUpperCase();
+  const enCenterX = vb.x + vb.width / 2;
+  const enCenterY = layout.englishBandY;
+  const baseEnSize = 44;
+  const estEnBase = enTrimmed.length * baseEnSize * 0.72;
+  const maxEnAllowed = Math.max(vb.width * 1.15, 220);
+  const enFontUnits =
+    enTrimmed && estEnBase > maxEnAllowed
+      ? Math.max(22, Math.min(46, (maxEnAllowed / estEnBase) * baseEnSize))
+      : Math.min(46, baseEnSize);
+  const enEstWidth = enTrimmed.length * enFontUnits * 0.72;
+  const effectiveW =
+    enTrimmed && (params.layerMode === 'interlaced' || params.layerMode === 'overlay')
+      ? Math.max(vb.width, enEstWidth + 64)
+      : vb.width;
+
   const targetMaxW = stageW * 0.86;
   const targetMaxH = stageH * 0.62;
-  const scale = Math.min(targetMaxW / Math.max(80, vb.width), targetMaxH / Math.max(60, vb.height));
-  const tx = stageCenterX - (vb.x + vb.width / 2) * scale;
+  const scale = Math.min(targetMaxW / Math.max(80, effectiveW), targetMaxH / Math.max(60, vb.height));
+  const tx = stageCenterX - enCenterX * scale;
   const ty = stageCenterY - (vb.y + vb.height / 2) * scale;
+  const thaiStrokeUnits = Math.max(2.2, params.stroke * 0.42);
 
-  const drawEnglishLayer = (yCenter: number, alpha: number, fontSizeFactor: number) => {
-    const en = params.englishText.trim().toUpperCase();
-    if (!en) return;
+  const drawStackedEnglishLayer = (yCenter: number, alpha: number, fontSizeFactor: number) => {
+    if (!enTrimmed) return;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = fgText;
@@ -178,45 +191,85 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
     const maxEnW = w * 0.84;
     let fontSize = Math.round(Math.min(w * fontSizeFactor, stageH * 0.22));
     ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
-    const measured = ctx.measureText(en).width;
+    const measured = ctx.measureText(enTrimmed).width;
     if (measured > maxEnW) {
       fontSize = Math.max(36, Math.floor((fontSize * maxEnW) / measured));
       ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
     }
-    ctx.fillText(en, w / 2, yCenter);
+    ctx.fillText(enTrimmed, w / 2, yCenter);
     ctx.restore();
   };
 
-  // Layer 2 (behind when interlaced or overlay)
-  if (params.layerMode === 'interlaced' || params.layerMode === 'overlay') {
-    drawEnglishLayer(stageCenterY, params.layerMode === 'interlaced' ? 0.92 : 0.22, 0.13);
-  }
-
-  // Layer 1: Thai GPS movement strokes
+  // Unified 3-pass weave coordinate space matching TypeStudio.tsx exactly
   ctx.save();
   ctx.translate(tx, ty);
   ctx.scale(scale, scale);
-  ctx.strokeStyle = params.route;
-  ctx.lineWidth = Math.max(2.2, params.stroke * 0.44);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
 
-  if (layout.streams) {
+  const drawEnglishInUnits = (alpha: number, withKnockout: boolean) => {
+    if (!enTrimmed) return;
     ctx.save();
-    ctx.globalAlpha = 0.45;
-    ctx.lineWidth = Math.max(1.2, params.stroke * 0.16);
-    const pEntry = new Path2D(layout.streams.entryD);
-    const pExit = new Path2D(layout.streams.exitD);
-    ctx.stroke(pEntry);
-    ctx.stroke(pExit);
+    ctx.font = `700 ${enFontUnits}px "Space Grotesk", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if ('letterSpacing' in ctx) {
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${(enFontUnits * 0.09).toFixed(2)}px`;
+    }
+    if (withKnockout) {
+      ctx.strokeStyle = params.terrain;
+      ctx.lineWidth = Math.max(2.0, thaiStrokeUnits * 0.45);
+      ctx.lineJoin = 'round';
+      ctx.strokeText(enTrimmed, enCenterX, enCenterY);
+    }
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fgText;
+    ctx.fillText(enTrimmed, enCenterX, enCenterY);
     ctx.restore();
+  };
+
+  // Overlay mode places faint English BEHIND all Thai strokes
+  if (params.layerMode === 'overlay') {
+    drawEnglishInUnits(0.18, false);
   }
 
+  // Pass 1: Full Under-Layer Thai GPS movement strokes
+  ctx.strokeStyle = params.route;
+  ctx.lineWidth = thaiStrokeUnits;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   if (layout.glyphs.length > 0) {
     for (const g of layout.glyphs) {
       if (g.pathD) {
-        const path = new Path2D(g.pathD);
-        ctx.stroke(path);
+        ctx.stroke(new Path2D(g.pathD));
+      }
+    }
+  }
+
+  // Pass 2: Interlaced English wordmark (passes IN FRONT of under-layer Thai)
+  if (params.layerMode === 'interlaced') {
+    drawEnglishInUnits(0.94, true);
+  }
+
+  // Pass 3: Foreground Over-Layer Thai segments (weave cleanly IN FRONT of English)
+  if (params.layerMode === 'interlaced' && layout.glyphs.length > 0) {
+    for (const g of layout.glyphs) {
+      for (const subD of g.overPassPaths) {
+        const subPath = new Path2D(subD);
+        // Knockout halo (butt cap prevents dark notches at split seams)
+        ctx.save();
+        ctx.globalAlpha = 0.96;
+        ctx.strokeStyle = params.terrain;
+        ctx.lineWidth = thaiStrokeUnits + 3.0;
+        ctx.lineCap = 'butt';
+        ctx.lineJoin = 'round';
+        ctx.stroke(subPath);
+        ctx.restore();
+
+        // Foreground route stroke
+        ctx.strokeStyle = params.route;
+        ctx.lineWidth = thaiStrokeUnits;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke(subPath);
       }
     }
   }
@@ -236,27 +289,7 @@ export async function exportCompositionPng(params: ExportParams): Promise<void> 
 
   // If stacked, place English cleanly below Thai
   if (params.layerMode === 'stacked') {
-    drawEnglishLayer(stageCenterY + Math.min(stageH * 0.34, 290), 0.96, 0.088);
-  }
-
-  // If interlaced, draw crisp foreground stroke pass of English at 16% with outline cut feel
-  if (params.layerMode === 'interlaced' && params.englishText.trim()) {
-    const en = params.englishText.trim().toUpperCase();
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const maxEnW = w * 0.84;
-    let fontSize = Math.round(Math.min(w * 0.13, stageH * 0.22));
-    ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
-    const measured = ctx.measureText(en).width;
-    if (measured > maxEnW) {
-      fontSize = Math.max(36, Math.floor((fontSize * maxEnW) / measured));
-      ctx.font = `700 ${fontSize}px "Space Grotesk", sans-serif`;
-    }
-    ctx.strokeStyle = hexToRgba(fgText, 0.42);
-    ctx.lineWidth = Math.max(2, fontSize * 0.015);
-    ctx.strokeText(en, w / 2, stageCenterY);
-    ctx.restore();
+    drawStackedEnglishLayer(stageCenterY + Math.min(stageH * 0.34, 290), 0.96, 0.088);
   }
 
   // Layer 3: Automatic GPS Telemetry Ledger

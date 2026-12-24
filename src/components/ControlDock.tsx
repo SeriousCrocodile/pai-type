@@ -24,8 +24,6 @@ interface ControlDockProps {
   onTurbulenceChange: (v: number) => void;
   currentOn: boolean;
   onToggleCurrent: () => void;
-  streamOn: boolean;
-  onToggleStream: () => void;
   regionFilter: RegionFilter;
   onRegionChange: (r: RegionFilter) => void;
   routeColor: string;
@@ -73,8 +71,6 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   onTurbulenceChange,
   currentOn,
   onToggleCurrent,
-  streamOn,
-  onToggleStream,
   regionFilter,
   onRegionChange,
   routeColor,
@@ -233,7 +229,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
 
           <span className="h-7 w-px bg-black/10" aria-hidden="true" />
 
-          {/* Current & Stream toggles */}
+          {/* Current toggle */}
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -245,17 +241,6 @@ export const ControlDock: React.FC<ControlDockProps> = ({
               }`}
             >
               {t.dock.current}
-            </button>
-            <button
-              type="button"
-              onClick={onToggleStream}
-              className={`h-7 cursor-pointer rounded-full px-2.5 font-mono text-[8.5px] font-medium tracking-[0.08em] transition ${
-                streamOn
-                  ? 'bg-[#1A1C19] text-white'
-                  : 'border border-black/12 bg-[#F4F5F2] text-black/65 hover:text-black'
-              }`}
-            >
-              {t.dock.stream}
             </button>
           </div>
 

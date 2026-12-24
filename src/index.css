@@ -96,10 +96,6 @@ input[type="range"].pai-slider::-moz-range-thumb {
   }
 }
 
-.pai-current-stream {
-  animation: pai-current-flow 5.2s linear infinite;
-}
-
 /* Subtle reticle entry */
 @keyframes pai-reticle-in {
   from {
